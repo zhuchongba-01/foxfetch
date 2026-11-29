@@ -8,10 +8,14 @@ version = "0.1.0"
 description = "Fetch pages through a real Firefox engine (ruyijs) for AI agents: pass bot checks, run the page's own JavaScript, then hand the identity to Chromium when a screenshot is needed."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { file = "LICENSE" }
 keywords = ["mcp", "ruyijs", "firefox", "anti-bot", "scraping", "playwright", "agent"]
 classifiers = [
   "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Topic :: Internet :: WWW/HTTP :: Browsers",
   "Operating System :: Microsoft :: Windows",
   "Operating System :: POSIX :: Linux",
 ]
@@ -21,6 +25,12 @@ dependencies = [
   "mcp>=1.30,<2",
   "ruyijs>=0.4.5",
 ]
+
+[project.urls]
+Homepage = "https://github.com/zhuchongba-01/foxfetch"
+Repository = "https://github.com/zhuchongba-01/foxfetch"
+Issues = "https://github.com/zhuchongba-01/foxfetch/issues"
+Changelog = "https://github.com/zhuchongba-01/foxfetch/commits/master"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "mypy>=1.10"]
