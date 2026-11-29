@@ -30,49 +30,47 @@ pip install foxfetch
 python -m foxfetch doctor
 ```
 
-**3. Connect your agent** — this step differs per host, because the hosts live on different
-platforms:
+**3. Install for your agent** — there are only two cases:
 
-```
-                        the service (one, shared)
-                 python -m foxfetch serve   ← pip install foxfetch
-                              ▲
-              ┌───────────────┴────────────────┐
-              │                                │
-   MCP clients (Pi, Claude Code,      DeepSeek Harness
-   Codex, anything else)              (native plugin API)
-   → a config entry pointing          → an npm plugin that forwards
-     at the command above               to the command above
-              │                                │
-   Pi:        pi mcp add foxfetch     cd ~/.dsh/profiles/desktop
-              -- python -m foxfetch     pnpm add dsh-foxfetch
-              serve                     (+ add to dsh.profile.bundles)
-```
+### If you use DeepSeek Harness (DSH)
 
-| Your agent | Platform | What you install for it |
-|---|---|---|
-| **Pi** | MCP | `pi mcp add foxfetch -- python -m foxfetch serve` |
-| **Claude Code** | MCP | `claude mcp add foxfetch -- python -m foxfetch serve` |
-| **Codex** | MCP | a `[mcp_servers.foxfetch]` table in `~/.codex/config.toml` → [steps](#codex) |
-| **DeepSeek Harness** | **npm plugin** | **two things**: the service from step 1 **plus** `pnpm add dsh-foxfetch` → [steps](#deepseek-harness) |
-| **Other MCP client** | MCP | `command: python`, `args: ["-m", "foxfetch", "serve"]` |
-
-Read the table as: *step 1 is always required, step 3 adds whatever that host needs on top.*
-
-- DSH: **two** installs — `pip install foxfetch` (the service) **and** `pnpm add dsh-foxfetch`
-  (the plugin). The plugin cannot work without the service; it fails with
-  `cannot start the Python service` if you skip step 1.
-- Everyone else: **one** install — `pip install foxfetch`. Their "install" is just a config
-  entry pointing at `python -m foxfetch serve`, no package to add.
-
-**DSH only — the two commands together, in order:**
+Install command, run in this order:
 
 ```powershell
-pip install foxfetch                                      # 1. the service
+pip install foxfetch
 cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add dsh-foxfetch                                     # 2. the plugin
-# then add "dsh-foxfetch" to dsh.profile.bundles and restart DSH ([details](#deepseek-harness))
+pnpm add dsh-foxfetch
 ```
+
+Then add `"dsh-foxfetch"` to `dsh.profile.bundles` in that `package.json` and restart DSH.
+Full steps with the exact file content: [DSH](#deepseek-harness).
+
+### If you use anything else (Pi, Claude Code, Codex, other MCP clients)
+
+Install command — the service only, there is nothing to add per client:
+
+```bash
+pip install foxfetch
+```
+
+Then point that client at it:
+
+| Client | What to do |
+|---|---|
+| **Pi** | `pi mcp add foxfetch -- python -m foxfetch serve` |
+| **Claude Code** | `claude mcp add foxfetch -- python -m foxfetch serve` |
+| **Codex** | add the `[mcp_servers.foxfetch]` table to `~/.codex/config.toml` → [steps](#codex) |
+| **Any other MCP client** | `command: python`, `args: ["-m", "foxfetch", "serve"]` |
+
+### Why the two differ
+
+| | DSH | Everything else |
+|---|---|---|
+| Mechanism | native plugin, loaded by DSH | MCP config entry, read by the client |
+| Package to install | `pip` **and** npm | `pip` only |
+| Without it | plugin fails: `cannot start the Python service` | client sees no tools |
+
+The Python service is the same one in both cases — `pip install foxfetch` is never optional.
 
 **4. Prove it works** — ask your agent:
 
