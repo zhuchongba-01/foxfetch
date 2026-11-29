@@ -18,33 +18,24 @@ when a screenshot is needed.
 pip install foxfetch
 ```
 
-That is the service, and every host needs it. Then one of these two:
-
-| You use | Run this next |
-|---|---|
-| **DeepSeek Harness** (DSH) | `pnpm add dsh-foxfetch` inside `~/.dsh/profiles/desktop`, add it to `dsh.profile.bundles`, restart → [steps](#deepseek-harness) |
-| **Pi / Claude Code / Codex / other MCP client** | nothing to install, just a config entry → [steps](#pi) |
-
-### DSH, both commands together
+**DSH (DeepSeek Harness) install command:**
 
 ```powershell
-pip install foxfetch
 cd "$env:USERPROFILE\.dsh\profiles\desktop"
 pnpm add dsh-foxfetch
 ```
 
 Then add `"dsh-foxfetch"` to `dsh.profile.bundles` in that folder's `package.json` and restart
-DSH. Exact file content: [DSH steps](#deepseek-harness).
+DSH.
 
-### Everyone else, one config entry
+**Everything else install command:**
 
 ```bash
-pi mcp add foxfetch -- python -m foxfetch serve          # Pi
-claude mcp add foxfetch -- python -m foxfetch serve      # Claude Code
+pi mcp add foxfetch -- python -m foxfetch serve        # Pi
+claude mcp add foxfetch -- python -m foxfetch serve    # Claude Code
 ```
 
-Codex takes a table in `~/.codex/config.toml` ([steps](#codex)); any other MCP client takes
-`command: python`, `args: ["-m", "foxfetch", "serve"]`.
+Codex and other MCP clients need config only, no package — see [below](#detailed-install).
 
 ## Verify
 

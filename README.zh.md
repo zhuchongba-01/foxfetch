@@ -17,33 +17,23 @@
 pip install foxfetch
 ```
 
-这是服务本体，**所有宿主都要装**。然后按你用的软件二选一：
-
-| 你用 | 接着执行 |
-|---|---|
-| **DeepSeek Harness**（DSH） | 在 `~/.dsh/profiles/desktop` 里 `pnpm add dsh-foxfetch`，再把它加进 `dsh.profile.bundles`，重启 → [步骤](#deepseek-harness) |
-| **Pi / Claude Code / Codex / 其它 MCP 客户端** | 不用装包，只要写一段配置 → [步骤](#pi) |
-
-### DSH：两条命令连起来
+**DSH（DeepSeek Harness）安装指令：**
 
 ```powershell
-pip install foxfetch
 cd "$env:USERPROFILE\.dsh\profiles\desktop"
 pnpm add dsh-foxfetch
 ```
 
-然后把 `"dsh-foxfetch"` 加进这个目录下 `package.json` 的 `dsh.profile.bundles`，重启 DSH。
-完整文件内容见 [DSH 步骤](#deepseek-harness)。
+再把 `"dsh-foxfetch"` 加进该目录 `package.json` 的 `dsh.profile.bundles`，重启 DSH。
 
-### 其它软件：只写一段配置
+**其余软件安装指令：**
 
 ```bash
-pi mcp add foxfetch -- python -m foxfetch serve          # Pi
-claude mcp add foxfetch -- python -m foxfetch serve      # Claude Code
+pi mcp add foxfetch -- python -m foxfetch serve        # Pi
+claude mcp add foxfetch -- python -m foxfetch serve    # Claude Code
 ```
 
-Codex 是在 `~/.codex/config.toml` 里加表（[步骤](#codex)）；其它 MCP 客户端用
-`command: python`、`args: ["-m", "foxfetch", "serve"]`。
+Codex 和其它 MCP 客户端只写配置、不装包，见[下文](#详细安装)。
 
 ## 验证
 
