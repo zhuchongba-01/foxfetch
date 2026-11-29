@@ -106,6 +106,44 @@ def meta_of(sha: str) -> dict[str, str]:
     }
 
 
+def bootstrap(token: str, repo: str, branch: str, sha: str, dry_run: bool) -> str:
+    """Create one file through the Contents API so the git data API stops answering 409.
+
+    GitHub refuses `/git/blobs` on a repository with no commits ("Git Repository is empty"),
+    and no other endpoint can create the first object. Writing the root `.gitignore` — which
+    is identical in every local commit — costs one extra ancestor commit and keeps the final
+    tree byte-identical.
+    """
+    path = ".gitignore"
+    try:
+        content = git_bytes("show", f"{sha}:{path}")
+    except subprocess.CalledProcessError:
+        path = "README.md"
+        content = git_bytes("show", f"{sha}:{path}")
+    print(f"bootstrapping empty repository with {path}")
+    if dry_run:
+        return "<bootstrap>"
+    result = api(
+        token,
+        "PUT",
+        f"/repos/{repo}/contents/{path}",
+        {
+            "message": "chore: create the repository",
+            "content": base64.b64encode(content).decode("ascii"),
+            "branch": branch,
+        },
+    )
+    return str(result["commit"]["sha"])
+
+
+def head_of(token: str, repo: str, branch: str) -> str | None:
+    try:
+        ref = api(token, "GET", f"/repos/{repo}/git/ref/heads/{branch}")
+        return str(ref["object"]["sha"])
+    except SystemExit:
+        return None
+
+
 def push(repo: str, branch: str, dry_run: bool) -> None:
     token = token_from_git()
     who = api(token, "GET", "/user")
@@ -116,7 +154,10 @@ def push(repo: str, branch: str, dry_run: bool) -> None:
         raise SystemExit(f"branch {branch!r} has no commits")
 
     remote = f"/repos/{repo}/git"
-    parents: list[str] = []
+    head = head_of(token, repo, branch)
+    parents: list[str] = [head] if head else []
+    if not head:
+        parents = [bootstrap(token, repo, branch, chain[0], dry_run)]
     for index, sha in enumerate(chain, 1):
         meta = meta_of(sha)
         entries = files_at(sha)
@@ -155,8 +196,8 @@ def push(repo: str, branch: str, dry_run: bool) -> None:
         )
         parents = [commit["sha"]]
 
-        if index == 1:
-            api(token, "POST", f"{remote}/refs", {"ref": f"refs/heads/{branch}", "sha": commit["sha"]})
+        if not head and index == 1:
+            api(token, "PATCH", f"{remote}/refs/heads/{branch}", {"sha": commit["sha"], "force": True})
         else:
             api(token, "PATCH", f"{remote}/refs/heads/{branch}", {"sha": commit["sha"], "force": True})
 
