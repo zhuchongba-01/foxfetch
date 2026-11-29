@@ -2,18 +2,29 @@
 
 from __future__ import annotations
 
+import functools
 import glob
 import json
 import os
 import shutil
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, TypeVar, cast
 
 from . import doctor as doctor_module
 from .config import SETTINGS
 from .contexts import POOL, ContextError, Slot, as_failure, origin_of
-from .shapes import as_text, clip_text, dumps, ensure_artifacts_dir, failure, prune_artifacts, spill, tail
+from .shapes import (
+    as_text,
+    clip_text,
+    dumps,
+    ensure_artifacts_dir,
+    failure,
+    prune_artifacts,
+    purge_artifacts,
+    spill,
+    tail,
+)
 
 READY_PROBE = "JSON.stringify([document.readyState, String(location.href), !!document.body, document.body ? document.body.childElementCount : 0])"
 SETTLE_BUDGET_MS = 20_000
@@ -35,6 +46,67 @@ NET_EMPTY: dict[str, Any] = {"context_id": None, "origin": None, "net": [], "con
 HANDOFF_EMPTY: dict[str, Any] = {"context_id": None, "origin": None, "url": None, "user_agent": None,
                                  "cookies": [], "local_storage": {}, "script": None, "script_path": None,
                                  "chromium_available": False, "note": None, "text": "", "truncated": False}
+
+
+def _artifact_state() -> dict[str, Any]:
+    """What this service is still holding on disk, right now."""
+    directory = SETTINGS.artifacts
+    files = 0
+    total = 0
+    oldest: float | None = None
+    now = time.time()
+    if directory.is_dir():
+        try:
+            for entry in directory.iterdir():
+                try:
+                    if not entry.is_file():
+                        continue
+                    stat = entry.stat()
+                except OSError:
+                    continue
+                files += 1
+                total += stat.st_size
+                age = now - stat.st_mtime
+                oldest = age if oldest is None else max(oldest, age)
+        except OSError:
+            pass
+    return {"files": files, "bytes": total, "oldest_age_s": int(oldest) if oldest is not None else 0}
+
+
+def _artifact_hint() -> dict[str, Any]:
+    """Attach the pending-artifact state to every tool response.
+
+    The agent reads tool results, not documentation, so the reminder has to arrive with the
+    data. It stays silent for the first few minutes (a run legitimately produces files
+    mid-task) and disappears on its own once `cleanup` runs.
+    """
+    state = _artifact_state()
+    reminder = None
+    if state["files"] and SETTINGS.remind_after_seconds and state["oldest_age_s"] >= SETTINGS.remind_after_seconds:
+        reminder = (
+            f"{state['files']} artifact(s) ({state['bytes']} bytes) written by this service are still on disk, "
+            f"the oldest {state['oldest_age_s']} s ago. They can contain live cookies and tokens: call "
+            f"`cleanup` once the task is delivered, keeping any file the user still needs via `keep`."
+        )
+    return {"artifacts_pending": state, "reminder": reminder}
+
+
+F = TypeVar("F", bound=Callable[..., dict[str, Any]])
+
+
+def _with_hint(fn: F) -> F:
+    """Every public tool result carries the artifact reminder."""
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        result = fn(*args, **kwargs)
+        try:
+            result.update(_artifact_hint())
+        except Exception:
+            pass
+        return result
+
+    return cast(F, wrapper)
 
 
 # ── navigation ──────────────────────────────────────────────────────────────
@@ -117,6 +189,7 @@ def _paged(
 # ── tools ───────────────────────────────────────────────────────────────────
 
 
+@_with_hint
 def run(
     js: str,
     url: str | None = None,
@@ -176,6 +249,7 @@ def run(
     return payload
 
 
+@_with_hint
 def net(url: str | None = None, context_id: str | None = None, count: int = 50) -> dict[str, Any]:
     try:
         slot = POOL.get(context_id=context_id, url=url)
@@ -235,6 +309,7 @@ def to_playwright_cookie(record: Any) -> dict[str, Any]:
     }
 
 
+@_with_hint
 def handoff(
     url: str | None = None,
     context_id: str | None = None,
@@ -373,6 +448,7 @@ def _sweep_temp() -> dict[str, int]:
     return {"removed": removed, "freed": freed}
 
 
+@_with_hint
 def cleanup(scope: str = "all", keep: list[str] | None = None) -> dict[str, Any]:
     if scope not in {"artifacts", "contexts", "all"}:
         return failure("scope must be artifacts, contexts or all", kind="env")
@@ -381,7 +457,7 @@ def cleanup(scope: str = "all", keep: list[str] | None = None) -> dict[str, Any]
     temp = {"removed": 0, "freed": 0}
     closed = 0
     if scope in {"artifacts", "all"}:
-        artifacts = prune_artifacts(protect=protected)
+        artifacts = purge_artifacts(protect=protected)
         temp = _sweep_temp()
     if scope in {"contexts", "all"}:
         closed = POOL.close_all()
@@ -399,6 +475,7 @@ def cleanup(scope: str = "all", keep: list[str] | None = None) -> dict[str, Any]
     }
 
 
+@_with_hint
 def inventory() -> dict[str, Any]:
     contexts = POOL.inventory()
     return {
@@ -411,6 +488,7 @@ def inventory() -> dict[str, Any]:
     }
 
 
+@_with_hint
 def close(url: str | None = None, context_id: str | None = None) -> dict[str, Any]:
     if context_id:
         closed = 1 if POOL.close(context_id) else 0

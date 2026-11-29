@@ -157,6 +157,9 @@ Then close what you opened:
 foxfetch_cleanup(scope="all")
 ```
 
+The response no longer carries `artifacts_pending` once cleanup ran; if it still does, cleanup
+did not fully succeed — read `removed_files` and retry before reporting success.
+
 ---
 
 ## Failure handling

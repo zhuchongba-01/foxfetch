@@ -45,6 +45,8 @@ class Settings:
     max_bytes: int = field(default_factory=lambda: _env_int("FOXFETCH_MAX_BYTES", 65_536, low=1_024, high=4 * 1024 * 1024))
     artifact_ttl_seconds: int = field(default_factory=lambda: _env_int("FOXFETCH_ARTIFACT_TTL", 24 * 3600, low=60, high=30 * 24 * 3600))
     artifact_max_bytes: int = field(default_factory=lambda: _env_int("FOXFETCH_ARTIFACT_MAX", 64 * 1024 * 1024, low=1024, high=4 * 1024 * 1024 * 1024))
+    # Seconds before a pending artifact starts being mentioned in tool results. 0 disables.
+    remind_after_seconds: int = field(default_factory=lambda: _env_int("FOXFETCH_REMIND_AFTER", 600, low=0, high=7 * 24 * 3600))
 
     @property
     def artifacts(self) -> Path:

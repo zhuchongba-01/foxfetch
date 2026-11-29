@@ -51,3 +51,28 @@ def test_handoff_script_installs_identity_then_screenshots() -> None:
     assert "localStorage.setItem" in script
     assert "await browser.close()" in script  # no path may leak a browser process
     assert "Firefox/160.0" in script
+
+
+def test_artifact_hint_stays_quiet_before_the_threshold(monkeypatch) -> None:
+    from foxfetch import engine
+
+    monkeypatch.setattr(engine, "_artifact_state", lambda: {"files": 2, "bytes": 100, "oldest_age_s": 5})
+    hint = engine._artifact_hint()
+    assert hint["artifacts_pending"]["files"] == 2
+    assert hint["reminder"] is None
+
+
+def test_artifact_hint_speaks_once_the_threshold_passes(monkeypatch) -> None:
+    from foxfetch import engine
+
+    monkeypatch.setattr(engine, "_artifact_state", lambda: {"files": 2, "bytes": 100, "oldest_age_s": 900})
+    hint = engine._artifact_hint()
+    assert "cleanup" in (hint["reminder"] or "")
+    assert "2 artifact(s)" in (hint["reminder"] or "")
+
+
+def test_artifact_hint_is_silent_with_nothing_on_disk(monkeypatch) -> None:
+    from foxfetch import engine
+
+    monkeypatch.setattr(engine, "_artifact_state", lambda: {"files": 0, "bytes": 0, "oldest_age_s": 0})
+    assert engine._artifact_hint()["reminder"] is None

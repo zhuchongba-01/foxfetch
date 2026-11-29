@@ -133,6 +133,33 @@ def prune_artifacts(protect: Iterable[str] = ()) -> dict[str, int]:
     return {"removed": removed, "freed": freed}
 
 
+def purge_artifacts(protect: Iterable[str] = ()) -> dict[str, int]:
+    """Delete every artifact except the protected ones, regardless of age.
+
+    `prune_artifacts` enforces a policy (TTL, byte budget); this is the explicit "I am done"
+    call, so a file written a minute ago is removed too — that is the whole point of cleanup.
+    """
+    directory = SETTINGS.artifacts
+    keep = {os.path.abspath(p) for p in protect}
+    removed = freed = 0
+    if not directory.is_dir():
+        return {"removed": 0, "freed": 0}
+    for entry in directory.iterdir():
+        try:
+            if not entry.is_file() or os.path.abspath(entry) in keep:
+                continue
+            size = entry.stat().st_size
+        except OSError:
+            continue
+        try:
+            entry.unlink()
+            removed += 1
+            freed += size
+        except OSError:
+            continue
+    return {"removed": removed, "freed": freed}
+
+
 def failure(message: str, *, kind: str = "internal", **extra: Any) -> dict[str, Any]:
     """Uniform failure payload, so an agent can branch on `error_kind` alone."""
     payload: dict[str, Any] = {

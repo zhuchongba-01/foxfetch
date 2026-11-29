@@ -42,7 +42,7 @@ open, and buys nothing on a document `curl` could have fetched.
 | `net` | Read the request log and console of a live context |
 | `handoff` | Export cookies (including HttpOnly), localStorage, UA; write a Playwright script |
 | `close` | Close one context (by id or origin) or all of them |
-| `cleanup` | Delete artifacts this run produced, close contexts, sweep temp scratch dirs |
+| `cleanup` | Delete every artifact except the ones in `keep`, close contexts, sweep temp scratch dirs |
 | `status` | Live contexts, artifact usage, environment check |
 
 ## Contexts
@@ -89,7 +89,8 @@ the screenshot script.
 | `FOXFETCH_IDLE_SECONDS` | 60 | Silence before a context is killed |
 | `FOXFETCH_TIMEOUT_MS` | 30000 | Default navigation budget |
 | `FOXFETCH_MAX_BYTES` | 65536 | Output cap before spilling to a file |
-| `FOXFETCH_ARTIFACT_TTL` | 86400 | Seconds before an artifact is deleted |
+| `FOXFETCH_ARTIFACT_TTL` | 86400 | Seconds before an artifact is deleted automatically |
+| `FOXFETCH_REMIND_AFTER` | 600 | Seconds before tool results start mentioning pending artifacts (0 disables) |
 | `FOXFETCH_PY` | — | Interpreter the DSH plugin should use |
 
 ## Safety
@@ -98,6 +99,11 @@ the screenshot script.
 read. They land under `FOXFETCH_HOME`, owner-only, and expire after `FOXFETCH_ARTIFACT_TTL`.
 Call `cleanup` when the task is delivered, and pass `keep=[...]` for the screenshot or token
 the user still needs to look at.
+
+You do not have to remember on your own: **every tool response carries the artifact state**, and
+once a file is older than `FOXFETCH_REMIND_AFTER` (default 600 s) the response grows a `reminder`
+saying how many files are still on disk and that they may hold credentials. The field vanishes
+the moment `cleanup` runs, so a stale reminder is a visible bug, not a silent one.
 
 ## Development
 
