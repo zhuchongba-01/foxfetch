@@ -4,6 +4,9 @@ This file is written for an **agent executing an installation on a new machine**
 the steps in order; each one has an acceptance check. If a check fails, take its failure branch
 instead of moving on.
 
+For a human reading this, use [INSTALL.md](INSTALL.md): same steps, written as click-and-paste
+per host.
+
 After this document, the machine must be able to: run a site's own JavaScript in a real Firefox
 engine, and hand that identity to Chromium for a screenshot.
 
@@ -16,19 +19,21 @@ checks and record the answers:
 
 ```powershell
 [ordered]@{
-  dsh    = (Test-Path "$env:USERPROFILE\.dsh\profiles\desktop\package.json") -or
-           (Test-Path "$env:ProgramFiles\Deepseek Harness\DeepSeek Harness.exe") -or
-           (Test-Path "D:\Program Files\Deepseek Harness\DeepSeek Harness.exe")
-  pi     = (Test-Path "$env:USERPROFILE\.pi\agent") -or (Get-Command pi -ErrorAction SilentlyContinue)
-  claude = (Test-Path "$env:USERPROFILE\.claude") -or (Get-Command claude -ErrorAction SilentlyContinue)
-  codex  = (Test-Path "$env:USERPROFILE\.codex\config.toml") -or (Get-Command codex -ErrorAction SilentlyContinue)
-  other  = $false   # opencode, gemini, zcode, workbuddy …: check for their config dirs
+  dsh    = (Get-Command dsh -ErrorAction SilentlyContinue) -or (Test-Path "$env:USERPROFILE\.dsh") -or
+           (Test-Path "$env:ProgramFiles\Deepseek Harness\DeepSeek Harness.exe")
+  pi     = (Get-Command pi -ErrorAction SilentlyContinue) -or (Test-Path "$env:USERPROFILE\.pi\agent")
+  claude = (Get-Command claude -ErrorAction SilentlyContinue) -or (Test-Path "$env:USERPROFILE\.claude")
+  codex  = (Get-Command codex -ErrorAction SilentlyContinue) -or (Test-Path "$env:USERPROFILE\.codex\config.toml")
+  other  = $false   # opencode, gemini, zcode, workbuddy …: check their own config dirs
 }
 ```
 
+`~/.dsh` existing is enough to call DSH present — the harness may be installed anywhere, and the
+profile directory under it is what the plugin needs.
+
 ```bash
 # same thing on Linux/macOS
-test -f ~/.dsh/profiles/desktop/package.json && echo dsh
+{ command -v dsh >/dev/null || [ -d ~/.dsh ]; } && echo dsh
 command -v pi >/dev/null && test -d ~/.pi/agent && echo pi
 command -v claude >/dev/null && test -d ~/.claude && echo claude
 test -f ~/.codex/config.toml && echo codex

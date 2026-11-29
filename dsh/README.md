@@ -10,30 +10,48 @@ Model Context Protocol, reshaping the result for the DSH UI.
 ## Install
 
 ```bash
-pip install foxfetch            # the service: this is where the logic lives
-pnpm add dsh-foxfetch      # this plugin, inside your DSH profile
+pip install foxfetch            # the service — all the logic lives in Python
 ```
 
-Register the bundle in `~/.dsh/profiles/desktop/package.json`:
+Then, inside your DSH profile:
+
+```powershell
+cd "$env:USERPROFILE\.dsh\profiles\desktop"
+pnpm add dsh-foxfetch
+```
+
+Add the bundle to `~/.dsh/profiles/desktop/package.json` and restart DSH:
 
 ```json
 {
-  "dependencies": { "dsh-foxfetch": "^0.1.0" },
-  "dsh": { "profile": { "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-foxfetch"] } }
+  "dsh": {
+    "profile": {
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-foxfetch"]
+    }
+  }
 }
 ```
 
-Then restart DSH. Six tools appear:
+`pnpm` not on PATH? DSH ships its own:
 
-| Tool | Use |
-|---|---|
-| `foxfetch_probe` | Decide between plain HTTP, engine, or "blocked" — with evidence |
-| `foxfetch_run` | Run the page's own JavaScript in the engine |
-| `foxfetch_net` | Read the request log and console of a live context |
-| `foxfetch_handoff` | Export cookies/localStorage/UA and write a Playwright screenshot script |
-| `foxfetch_close` | Close a context (or all of them) |
-| `foxfetch_cleanup` | Delete artifacts, close contexts, sweep temp scratch dirs |
-| `foxfetch_status` | Live contexts, artifact usage, environment check |
+```powershell
+$dsh  = "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies"
+$node = Join-Path $dsh "node\bin\node.exe"
+$pnpm = Join-Path $dsh "pnpm\bin\pnpm.cjs"
+& $node $pnpm add dsh-foxfetch
+```
+
+Restart DSH and the tools appear: `foxfetch_probe`, `foxfetch_run`, `foxfetch_net`,
+`foxfetch_handoff`, `foxfetch_close`, `foxfetch_cleanup`, `foxfetch_status`.
+
+Verify from the host, not a shell:
+
+```
+foxfetch_run(js="navigator.userAgent", url="https://example.com")
+→ Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0
+```
+
+`Python-urllib` or `HeadlessChrome` there means the call never reached the engine.
 
 ## Do not install twice
 

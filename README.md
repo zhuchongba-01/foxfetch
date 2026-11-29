@@ -7,6 +7,7 @@
 [![npm plugin](https://img.shields.io/npm/v/dsh-foxfetch?logo=npm&label=dsh-foxfetch)](https://www.npmjs.com/package/dsh-foxfetch)
 [![License](https://img.shields.io/pypi/l/foxfetch)](LICENSE)
 [![MCP](https://img.shields.io/badge/protocol-MCP-6f42c1)](https://modelcontextprotocol.io)
+[![install](https://img.shields.io/badge/install-INSTALL.md-blueviolet)](INSTALL.md)
 
 foxfetch drives a real Firefox engine (SpiderMonkey + Necko, no window, no renderer) to run a
 site's own JavaScript: pass a bot check, read a DOM that only exists after the scripts run, find
@@ -73,48 +74,68 @@ pool exceeds `FOXFETCH_MAX_CONTEXTS` (default 2) — the least recently used goe
 
 ## Install
 
+Two pieces, always two: the **service** (all the logic, from PyPI) and a **host entry** (how
+your agent finds it). The service is the same everywhere; only the wiring differs.
+
 ```bash
-pip install foxfetch
-python -m foxfetch doctor          # checks python, ruyijs, mcp, chromium, artifacts
+pip install foxfetch          # or: python -m pip install --upgrade foxfetch
+python -m foxfetch doctor     # exits non-zero and prints fixes when something is missing
 ```
 
-`doctor` exits non-zero and prints copy-paste fixes when something is missing. Chromium is
-optional: without it `handoff` still exports the identity, it just cannot write the screenshot
-script.
+`doctor` reports Python, `ruyijs`, `mcp`, Chromium and the artifact directory:
 
-### Wire it into an agent host
+```
+{ "ok": true,
+  "python":   { "version": "3.14.6",  "ok": true },
+  "ruyijs":   { "version": "0.4.5",   "ok": true },
+  "mcp":      { "version": "1.30.0",  "ok": true },
+  "chromium": { "found": true, "path": "…/chrome-headless-shell.exe" },
+  "fixes":    [] }
+```
 
-**One entry per host — never two.** Two entries expose the same seven tools twice
-(`foxfetch_run` and `mcp__foxfetch__run`) and the model has to guess which one to call.
+Chromium is optional: without it `handoff` still exports the identity, it just cannot write the
+screenshot script.
 
-**Pi, Claude Code, Codex and any MCP client** — add one server entry:
+Then pick your host — **one entry per host, never two**, or the model sees the same seven tools
+twice:
+
+| Host | Where the entry goes |
+|---|---|
+| **Pi** | `~/.pi/agent/mcp.json` → `mcpServers.foxfetch` |
+| **Claude Code** | `claude mcp add foxfetch -- python -m foxfetch serve` |
+| **Codex** | `~/.codex/config.toml` → `[mcp_servers.foxfetch]` |
+| **DeepSeek Harness** | `pnpm add dsh-foxfetch` in the profile, then add it to `dsh.profile.bundles` |
+| anything else | a stdio server: `python` + `["-m", "foxfetch", "serve"]` |
 
 ```json
+// Pi / Claude Code / Codex — the same shape everywhere
 {
   "mcpServers": {
     "foxfetch": {
       "command": "python",
       "args": ["-m", "foxfetch", "serve"],
-      "description": "Firefox-engine page fetching: pass bot checks, run the page's own JS, hand identity to Chromium."
+      "timeout": 180
     }
   }
 }
 ```
 
-Use the absolute interpreter path when several Pythons exist (`(Get-Command python).Source`).
+**Every step, per host, with the exact commands and a verification call: [INSTALL.md](INSTALL.md).**
+[SETUP.md](SETUP.md) is the version written for an agent doing the install on a fresh machine
+(it detects which hosts exist instead of asking).
 
-**DeepSeek Harness** — the plugin is published on npm and only forwards to the service:
+The DSH plugin holds no logic; upgrading `foxfetch` on PyPI upgrades what the plugin can do.
 
-```bash
-cd ~/.dsh/profiles/desktop
-pnpm add dsh-foxfetch
-# then add "dsh-foxfetch" to dsh.profile.bundles in package.json and restart DSH
+## Verify it works
+
+Ask the host, not a shell:
+
+```
+foxfetch_run(js="navigator.userAgent", url="https://example.com")
+→ Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0
 ```
 
-The plugin holds no logic; upgrading `foxfetch` on PyPI upgrades what the plugin can do.
-
-See [SETUP.md](SETUP.md) for the full per-host procedure, including how to detect which hosts a
-machine actually runs.
+`Python-urllib` or `HeadlessChrome` in that string means the call never reached the engine.
 
 ## Configuration
 
