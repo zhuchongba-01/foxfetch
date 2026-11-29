@@ -9,31 +9,22 @@
 [![npm plugin](https://img.shields.io/npm/v/dsh-foxfetch?logo=npm&label=dsh-foxfetch)](https://www.npmjs.com/package/dsh-foxfetch)
 [![License](https://img.shields.io/pypi/l/foxfetch)](LICENSE)
 
-`curl` 拿回来 403，无头 Chrome 被指纹识别拦掉。foxfetch 用**真的 Firefox 引擎**（SpiderMonkey
-+ Necko，无窗口、不渲染）执行站点自己的 JavaScript，过掉风控，读出只有浏览器才能看到的东西。
-需要截图时，把它挣到的身份交给 Chromium。
+在真 Firefox 引擎里跑页面，用来过风控；需要截图时把身份交给 Chromium。
 
----
-
-## 30 秒装好
-
-**第 1 步：装服务**（每台机器装一次 —— **所有宿主都要，DSH 也不例外**）
+## 安装
 
 ```bash
 pip install foxfetch
 ```
 
-**第 2 步：自检** —— 应该打印 `"ok": true`
+这是服务本体，**所有宿主都要装**。然后按你用的软件二选一：
 
-```bash
-python -m foxfetch doctor
-```
+| 你用 | 接着执行 |
+|---|---|
+| **DeepSeek Harness**（DSH） | 在 `~/.dsh/profiles/desktop` 里 `pnpm add dsh-foxfetch`，再把它加进 `dsh.profile.bundles`，重启 → [步骤](#deepseek-harness) |
+| **Pi / Claude Code / Codex / 其它 MCP 客户端** | 不用装包，只要写一段配置 → [步骤](#pi) |
 
-**第 3 步：按你的软件装** —— 只有两种情况：
-
-### 用 DeepSeek Harness（DSH，全称 DeepSeek Harness）的
-
-安装指令，按顺序执行：
+### DSH：两条命令连起来
 
 ```powershell
 pip install foxfetch
@@ -41,49 +32,43 @@ cd "$env:USERPROFILE\.dsh\profiles\desktop"
 pnpm add dsh-foxfetch
 ```
 
-然后把 `"dsh-foxfetch"` 加进那个 `package.json` 里的 `dsh.profile.bundles`，重启 DSH。
-带完整文件内容的步骤：[DSH 详细安装](#deepseek-harness)。
+然后把 `"dsh-foxfetch"` 加进这个目录下 `package.json` 的 `dsh.profile.bundles`，重启 DSH。
+完整文件内容见 [DSH 步骤](#deepseek-harness)。
 
-### 用其它软件的（Pi、Claude Code、Codex、其它 MCP 客户端）
-
-安装指令 —— **只装服务，客户端那边不用装任何包**：
+### 其它软件：只写一段配置
 
 ```bash
-pip install foxfetch
+pi mcp add foxfetch -- python -m foxfetch serve          # Pi
+claude mcp add foxfetch -- python -m foxfetch serve      # Claude Code
 ```
 
-然后让那个客户端指向它：
+Codex 是在 `~/.codex/config.toml` 里加表（[步骤](#codex)）；其它 MCP 客户端用
+`command: python`、`args: ["-m", "foxfetch", "serve"]`。
 
-| 软件 | 要做什么 |
-|---|---|
-| **Pi** | `pi mcp add foxfetch -- python -m foxfetch serve` |
-| **Claude Code** | `claude mcp add foxfetch -- python -m foxfetch serve` |
-| **Codex** | 在 `~/.codex/config.toml` 加 `[mcp_servers.foxfetch]` 表 → [步骤](#codex) |
-| **其它 MCP 客户端** | `command: python`，`args: ["-m", "foxfetch", "serve"]` |
+## 验证
 
-### 为什么两边不一样
+```bash
+python -m foxfetch doctor        # 应输出 "ok": true
+```
 
-| | DSH | 其它软件 |
-|---|---|---|
-| 靠什么加载 | 原生插件，DSH 自己加载 | MCP 配置，客户端自己读 |
-| 要装什么包 | `pip` **和** npm | **只要** `pip` |
-| 少装的后果 | 插件报 `cannot start the Python service` | 客户端看不到任何工具 |
-
-两种情况的 **Python 服务是同一个** —— `pip install foxfetch` 永远不能省。
-
-**第 4 步：验证真的通了** —— 让你的 agent 调用
+然后让你的 agent 调用：
 
 ```
 foxfetch_run(js="navigator.userAgent", url="https://example.com")
 ```
 
-答案里必须出现 `Firefox/160.0`。如果出现 `Python-urllib` 或 `HeadlessChrome`，说明 agent
-根本没连上引擎 —— 先把这个问题解决，否则后面全是假的。
+答案里必须出现 `Firefox/160.0`。如果出现 `Python-urllib` 或 `HeadlessChrome`，说明 agent 没连上
+引擎 —— 这个问题不解决，后面全是假的。
 
-> **一个宿主只装一个入口。** 同一个 agent 里不要既加 MCP 条目又装 DSH 插件：
-> 那样会出现两套同样的 7 个工具（`foxfetch_run` 和 `mcp__foxfetch__run`），模型得靠猜。
+> **一个宿主只装一个入口。** 同一个 agent 里不要既加 MCP 条目又装 DSH 插件，否则会出现两套
+> 同样的 7 个工具（`foxfetch_run` 和 `mcp__foxfetch__run`）。
 
----
+## 为什么需要它
+
+`curl` 拿回来 403，无头 Chrome 被指纹识别拦掉。foxfetch 在**真 Firefox 引擎**（SpiderMonkey +
+Necko，无窗口、不渲染）里执行站点自己的 JavaScript，所以 TLS 握手和 JS 环境都是真浏览器的，
+而且这个环境在调用之间保持存活。需要截图或点击时，`handoff` 把挣到的身份导出来，交给 Chromium
+完成剩下的活。
 
 ## 详细安装
 

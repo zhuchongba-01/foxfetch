@@ -9,32 +9,23 @@
 [![npm plugin](https://img.shields.io/npm/v/dsh-foxfetch?logo=npm&label=dsh-foxfetch)](https://www.npmjs.com/package/dsh-foxfetch)
 [![License](https://img.shields.io/pypi/l/foxfetch)](LICENSE)
 
-`curl` gets a 403. Headless Chrome gets fingerprinted. foxfetch uses a real Firefox engine
-(SpiderMonkey + Necko, no window, no renderer) to run the site's own JavaScript, pass the bot
-check, and read what only a browser can see. When a screenshot is needed, it hands the identity
-it earned to Chromium.
+Runs a page in a real Firefox engine to get past bot checks, then hands the identity to Chromium
+when a screenshot is needed.
 
----
-
-## Install in 30 seconds
-
-**1. Install the service** (once per machine — **every host needs this, DSH included**):
+## Install
 
 ```bash
 pip install foxfetch
 ```
 
-**2. Check it** — should print `"ok": true`:
+That is the service, and every host needs it. Then one of these two:
 
-```bash
-python -m foxfetch doctor
-```
+| You use | Run this next |
+|---|---|
+| **DeepSeek Harness** (DSH) | `pnpm add dsh-foxfetch` inside `~/.dsh/profiles/desktop`, add it to `dsh.profile.bundles`, restart → [steps](#deepseek-harness) |
+| **Pi / Claude Code / Codex / other MCP client** | nothing to install, just a config entry → [steps](#pi) |
 
-**3. Install for your agent** — there are only two cases:
-
-### If you use DeepSeek Harness (DSH)
-
-Install command, run in this order:
+### DSH, both commands together
 
 ```powershell
 pip install foxfetch
@@ -42,49 +33,44 @@ cd "$env:USERPROFILE\.dsh\profiles\desktop"
 pnpm add dsh-foxfetch
 ```
 
-Then add `"dsh-foxfetch"` to `dsh.profile.bundles` in that `package.json` and restart DSH.
-Full steps with the exact file content: [DSH](#deepseek-harness).
+Then add `"dsh-foxfetch"` to `dsh.profile.bundles` in that folder's `package.json` and restart
+DSH. Exact file content: [DSH steps](#deepseek-harness).
 
-### If you use anything else (Pi, Claude Code, Codex, other MCP clients)
-
-Install command — the service only, there is nothing to add per client:
+### Everyone else, one config entry
 
 ```bash
-pip install foxfetch
+pi mcp add foxfetch -- python -m foxfetch serve          # Pi
+claude mcp add foxfetch -- python -m foxfetch serve      # Claude Code
 ```
 
-Then point that client at it:
+Codex takes a table in `~/.codex/config.toml` ([steps](#codex)); any other MCP client takes
+`command: python`, `args: ["-m", "foxfetch", "serve"]`.
 
-| Client | What to do |
-|---|---|
-| **Pi** | `pi mcp add foxfetch -- python -m foxfetch serve` |
-| **Claude Code** | `claude mcp add foxfetch -- python -m foxfetch serve` |
-| **Codex** | add the `[mcp_servers.foxfetch]` table to `~/.codex/config.toml` → [steps](#codex) |
-| **Any other MCP client** | `command: python`, `args: ["-m", "foxfetch", "serve"]` |
+## Verify
 
-### Why the two differ
+```bash
+python -m foxfetch doctor        # expect "ok": true
+```
 
-| | DSH | Everything else |
-|---|---|---|
-| Mechanism | native plugin, loaded by DSH | MCP config entry, read by the client |
-| Package to install | `pip` **and** npm | `pip` only |
-| Without it | plugin fails: `cannot start the Python service` | client sees no tools |
-
-The Python service is the same one in both cases — `pip install foxfetch` is never optional.
-
-**4. Prove it works** — ask your agent:
+Then ask your agent:
 
 ```
 foxfetch_run(js="navigator.userAgent", url="https://example.com")
 ```
 
-You must see `Firefox/160.0` in the answer. If you see `Python-urllib` or `HeadlessChrome`, the
-agent is not talking to the engine — nothing else will work until you fix it.
+It must answer with `Firefox/160.0`. If it says `Python-urllib` or `HeadlessChrome`, the agent is
+not reaching the engine — nothing else will work until that is fixed.
 
-> **One entry per host.** Never add both an MCP entry and the DSH plugin to the same agent:
-> you would get the same seven tools twice (`foxfetch_run` and `mcp__foxfetch__run`).
+> **One entry per host.** Never add both an MCP entry and the DSH plugin to the same agent: you
+> would get the same seven tools twice (`foxfetch_run` and `mcp__foxfetch__run`).
 
----
+## Why this exists
+
+`curl` gets a 403. Headless Chrome gets fingerprinted. foxfetch runs the site's own JavaScript in
+a real Firefox engine (SpiderMonkey + Necko, no window, no renderer), so the TLS handshake and
+the JS environment are those of a real browser — and it keeps that world alive between calls.
+When a screenshot or a click is needed, `handoff` exports the identity it earned so Chromium can
+finish the job.
 
 ## Detailed install
 
