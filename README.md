@@ -18,7 +18,7 @@ it earned to Chromium.
 
 ## Install in 30 seconds
 
-**1. Install the service** (once per machine):
+**1. Install the service** (once per machine — **every host needs this, DSH included**):
 
 ```bash
 pip install foxfetch
@@ -54,11 +54,25 @@ platforms:
 | **Pi** | MCP | `pi mcp add foxfetch -- python -m foxfetch serve` |
 | **Claude Code** | MCP | `claude mcp add foxfetch -- python -m foxfetch serve` |
 | **Codex** | MCP | a `[mcp_servers.foxfetch]` table in `~/.codex/config.toml` → [steps](#codex) |
-| **DeepSeek Harness** | **npm plugin** | `pnpm add dsh-foxfetch` in the profile → [steps](#deepseek-harness) |
+| **DeepSeek Harness** | **npm plugin** | **two things**: the service from step 1 **plus** `pnpm add dsh-foxfetch` → [steps](#deepseek-harness) |
 | **Other MCP client** | MCP | `command: python`, `args: ["-m", "foxfetch", "serve"]` |
 
-Only DSH needs the npm package. Every MCP client talks to the Python service directly, so
-`pip install foxfetch` is the **only** install they need.
+Read the table as: *step 1 is always required, step 3 adds whatever that host needs on top.*
+
+- DSH: **two** installs — `pip install foxfetch` (the service) **and** `pnpm add dsh-foxfetch`
+  (the plugin). The plugin cannot work without the service; it fails with
+  `cannot start the Python service` if you skip step 1.
+- Everyone else: **one** install — `pip install foxfetch`. Their "install" is just a config
+  entry pointing at `python -m foxfetch serve`, no package to add.
+
+**DSH only — the two commands together, in order:**
+
+```powershell
+pip install foxfetch                                      # 1. the service
+cd "$env:USERPROFILE\.dsh\profiles\desktop"
+pnpm add dsh-foxfetch                                     # 2. the plugin
+# then add "dsh-foxfetch" to dsh.profile.bundles and restart DSH ([details](#deepseek-harness))
+```
 
 **4. Prove it works** — ask your agent:
 
@@ -149,8 +163,12 @@ args = ["-m", "foxfetch", "serve"]
 DSH has a native plugin API, so it gets a real plugin instead of an MCP entry. The plugin holds
 no logic — it starts the same Python service and reshapes results for the DSH UI.
 
+> **DSH needs two installs, not one:** the service (`pip`, step 1) **and** the plugin (npm).
+> The plugin is only a forwarder; without the service it fails immediately with
+> `cannot start the Python service`.
+
 ```powershell
-# 1. service (same as everyone else)
+# 1. service (same as everyone else — do not skip this)
 pip install foxfetch
 
 # 2. plugin, into the DSH profile

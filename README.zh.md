@@ -17,7 +17,7 @@
 
 ## 30 秒装好
 
-**第 1 步：装服务**（每台机器装一次）
+**第 1 步：装服务**（每台机器装一次 —— **所有宿主都要，DSH 也不例外**）
 
 ```bash
 pip install foxfetch
@@ -51,11 +51,25 @@ python -m foxfetch doctor
 | **Pi** | MCP | `pi mcp add foxfetch -- python -m foxfetch serve` |
 | **Claude Code** | MCP | `claude mcp add foxfetch -- python -m foxfetch serve` |
 | **Codex** | MCP | 在 `~/.codex/config.toml` 加一个 `[mcp_servers.foxfetch]` 表 → [步骤](#codex) |
-| **DeepSeek Harness** | **npm 插件** | 在 profile 里 `pnpm add dsh-foxfetch` → [步骤](#deepseek-harness) |
+| **DeepSeek Harness** | **npm 插件** | **装两样**：第 1 步的服务 **加上** `pnpm add dsh-foxfetch` → [步骤](#deepseek-harness) |
 | **其它 MCP 客户端** | MCP | `command: python`，`args: ["-m", "foxfetch", "serve"]` |
 
-**只有 DSH 需要那个 npm 包。** 其它 MCP 客户端都是直接跟 Python 服务说话，所以
-`pip install foxfetch` 是它们**唯一**需要装的。
+这张表要这样读：**第 1 步永远要做，第 3 步只是在该宿主上再补它需要的东西。**
+
+- **DSH：装两次。** `pip install foxfetch`（服务）**和** `pnpm add dsh-foxfetch`（插件）。
+  插件只是个转发壳，没有服务就起不来 —— 跳过第 1 步会直接报
+  `cannot start the Python service`。
+- **其它宿主：装一次。** 只要 `pip install foxfetch`。它们的"安装"其实就是写一段配置
+  指向 `python -m foxfetch serve`，**不需要额外装包**。
+
+**只有 DSH 的话，两条命令连起来就是全流程：**
+
+```powershell
+pip install foxfetch                                      # 1. 服务
+cd "$env:USERPROFILE\.dsh\profiles\desktop"
+pnpm add dsh-foxfetch                                     # 2. 插件
+# 然后把 "dsh-foxfetch" 加进 dsh.profile.bundles，重启 DSH（[详细步骤](#deepseek-harness)）
+```
 
 **第 4 步：验证真的通了** —— 让你的 agent 调用
 
@@ -150,8 +164,11 @@ args = ["-m", "foxfetch", "serve"]
 DSH 有原生插件机制，所以给它装插件而不是 MCP 条目。插件里**没有任何逻辑** —— 它启动同一个
 Python 服务，只负责把结果整理成 DSH 的卡片样式。
 
+> **DSH 要装两样，不是一样**：服务（`pip`，第 1 步）**加上**插件（npm）。
+> 插件只是转发壳，没有服务会立刻报 `cannot start the Python service`。
+
 ```powershell
-# 1. 服务（和别的宿主一样）
+# 1. 服务（和别的宿主一样 —— 这步不能跳）
 pip install foxfetch
 
 # 2. 插件，装进 DSH 的 profile
