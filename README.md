@@ -1,90 +1,86 @@
 # foxfetch
 
-**Read pages that block plain HTTP — by running them in a real Firefox engine.**
+**普通 HTTP 抓不到的页面，用真 Firefox 引擎跑一遍再读。**
 
-[English](README.md) · [简体中文](README.zh.md)
+[简体中文](README.md) · [English](README.en.md)
 
 [![PyPI](https://img.shields.io/pypi/v/foxfetch?logo=pypi&label=PyPI)](https://pypi.org/project/foxfetch/)
 [![Python](https://img.shields.io/pypi/pyversions/foxfetch?logo=python&logoColor=white)](https://pypi.org/project/foxfetch/)
 [![npm plugin](https://img.shields.io/npm/v/dsh-foxfetch?logo=npm&label=dsh-foxfetch)](https://www.npmjs.com/package/dsh-foxfetch)
 [![License](https://img.shields.io/pypi/l/foxfetch)](LICENSE)
 
-Runs a page in a real Firefox engine to get past bot checks, then hands the identity to Chromium
-when a screenshot is needed.
+在真 Firefox 引擎里跑页面，用来过风控；需要截图时把身份交给 Chromium。
 
-## Install
+## 安装
 
 ```bash
 pip install foxfetch
 ```
 
-**DSH (DeepSeek Harness) install command:**
+**DSH（DeepSeek Harness）安装指令：**
 
 ```powershell
 cd "$env:USERPROFILE\.dsh\profiles\desktop"
 pnpm add dsh-foxfetch
 ```
 
-Then add `"dsh-foxfetch"` to `dsh.profile.bundles` in that folder's `package.json` and restart
-DSH.
+再把 `"dsh-foxfetch"` 加进该目录 `package.json` 的 `dsh.profile.bundles`，重启 DSH。
 
-**Everything else install command:**
+**其余软件安装指令：**
 
 ```bash
 pi mcp add foxfetch -- python -m foxfetch serve        # Pi
 claude mcp add foxfetch -- python -m foxfetch serve    # Claude Code
 ```
 
-Codex and other MCP clients need config only, no package — see [below](#detailed-install).
+Codex 和其它 MCP 客户端只写配置、不装包，见[下文](#详细安装)。
 
-## Verify
+## 验证
 
 ```bash
-python -m foxfetch doctor        # expect "ok": true
+python -m foxfetch doctor        # 应输出 "ok": true
 ```
 
-Then ask your agent:
+然后让你的 agent 调用：
 
 ```
 foxfetch_run(js="navigator.userAgent", url="https://example.com")
 ```
 
-It must answer with `Firefox/160.0`. If it says `Python-urllib` or `HeadlessChrome`, the agent is
-not reaching the engine — nothing else will work until that is fixed.
+答案里必须出现 `Firefox/160.0`。如果出现 `Python-urllib` 或 `HeadlessChrome`，说明 agent 没连上
+引擎 —— 这个问题不解决，后面全是假的。
 
-> **One entry per host.** Never add both an MCP entry and the DSH plugin to the same agent: you
-> would get the same seven tools twice (`foxfetch_run` and `mcp__foxfetch__run`).
+> **一个宿主只装一个入口。** 同一个 agent 里不要既加 MCP 条目又装 DSH 插件，否则会出现两套
+> 同样的 7 个工具（`foxfetch_run` 和 `mcp__foxfetch__run`）。
 
-## Why this exists
+## 为什么需要它
 
-`curl` gets a 403. Headless Chrome gets fingerprinted. foxfetch runs the site's own JavaScript in
-a real Firefox engine (SpiderMonkey + Necko, no window, no renderer), so the TLS handshake and
-the JS environment are those of a real browser — and it keeps that world alive between calls.
-When a screenshot or a click is needed, `handoff` exports the identity it earned so Chromium can
-finish the job.
+`curl` 拿回来 403，无头 Chrome 被指纹识别拦掉。foxfetch 在**真 Firefox 引擎**（SpiderMonkey +
+Necko，无窗口、不渲染）里执行站点自己的 JavaScript，所以 TLS 握手和 JS 环境都是真浏览器的，
+而且这个环境在调用之间保持存活。需要截图或点击时，`handoff` 把挣到的身份导出来，交给 Chromium
+完成剩下的活。
 
-## Detailed install
+## 详细安装
 
-### Requirements
+### 前置要求
 
-There are two platforms involved, and it matters:
+这里涉及**两个平台**，注意区分：
 
-- **the service** — one Python package, `pip install foxfetch`, shared by every host.
-- **the host entry** — a different mechanism per host: an MCP config entry for Pi / Claude
-  Code / Codex, an npm plugin for DSH.
+- **服务** —— 一个 Python 包，`pip install foxfetch`，所有宿主共用。
+- **宿主入口** —— 各家机制不同：Pi / Claude Code / Codex 是 MCP 配置条目，DSH 是 npm 插件。
 
-- **Python 3.10+** — that is all. Chromium is optional (screenshots only).
-- The `ruyijs` engine (44 MB wheel) comes in automatically as a dependency.
+- **Python 3.10+** —— 就这一条。Chromium 是可选的（只有截图才需要）。
+- 引擎 `ruyijs`（44 MB 的 wheel）会作为依赖自动装上。
 
-If `doctor` reports a problem, run the command it prints. The three that happen:
+`doctor` 报错时，直接跑它给出的命令。实际会遇到的三种：
 
-| `doctor` says | Fix |
+| `doctor` 说 | 修复 |
 |---|---|
-| `ruyijs` missing or `< 0.4.5` | `pip install -U "ruyijs>=0.4.5"` |
-| `mcp` is 2.x | `pip install "mcp>=1.30,<2"` — 2.x renamed `FastMCP`; this server cannot import it |
-| `chromium: found: false` | optional: `npx playwright install chromium` |
+| `ruyijs` 缺失或 `< 0.4.5` | `pip install -U "ruyijs>=0.4.5"` |
+| `mcp` 是 2.x | `pip install "mcp>=1.30,<2"` —— 2.x 把 `FastMCP` 改名了，本服务 import 不到 |
+| `chromium: found: false` | 可选：`npx playwright install chromium` |
 
-**Which Python?** The agent must start the same interpreter that `pip install` used:
+**用哪个 Python？** agent 必须启动**和 `pip install` 同一个**解释器：
 
 ```powershell
 (Get-Command python).Source        # Windows
@@ -92,15 +88,19 @@ which python3                      # macOS / Linux
 ```
 
 ```bash
-# If it is not plain `python`, put the absolute path in the config:
+# 如果不是纯 `python`，配置里写绝对路径：
 #   "command": "C:/Users/you/AppData/Local/Programs/Python/Python314/python.exe"
 ```
 
 ### Pi
 
-`pi mcp add foxfetch -- python -m foxfetch serve`
+命令行一条搞定：
 
-Or write `~/.pi/agent/mcp.json` yourself:
+```bash
+pi mcp add foxfetch -- python -m foxfetch serve
+```
+
+或者自己写 `~/.pi/agent/mcp.json`：
 
 ```json
 {
@@ -114,18 +114,19 @@ Or write `~/.pi/agent/mcp.json` yourself:
 }
 ```
 
-Verify: `pi mcp list` → `foxfetch: connected, 7 tools`.
-Inside a running Pi session, `/reload` picks it up.
+验证：`pi mcp list` → 应该显示 `foxfetch: connected, 7 tools`。
+已经在跑的 Pi 会话里，输入 `/reload` 即可加载。
 
 ### Claude Code
 
-`claude mcp add foxfetch -- python -m foxfetch serve`
-
-Verify: `claude mcp list`.
+```bash
+claude mcp add foxfetch -- python -m foxfetch serve
+claude mcp list
+```
 
 ### Codex
 
-Append to `~/.codex/config.toml`, then restart Codex:
+把这段追加到 `~/.codex/config.toml`，然后重启 Codex：
 
 ```toml
 [mcp_servers.foxfetch]
@@ -135,32 +136,31 @@ args = ["-m", "foxfetch", "serve"]
 
 ### DeepSeek Harness
 
-DSH has a native plugin API, so it gets a real plugin instead of an MCP entry. The plugin holds
-no logic — it starts the same Python service and reshapes results for the DSH UI.
+DSH 有原生插件机制，所以给它装插件而不是 MCP 条目。插件里**没有任何逻辑** —— 它启动同一个
+Python 服务，只负责把结果整理成 DSH 的卡片样式。
 
-> **DSH needs two installs, not one:** the service (`pip`, step 1) **and** the plugin (npm).
-> The plugin is only a forwarder; without the service it fails immediately with
-> `cannot start the Python service`.
+> **DSH 要装两样，不是一样**：服务（`pip`，第 1 步）**加上**插件（npm）。
+> 插件只是转发壳，没有服务会立刻报 `cannot start the Python service`。
 
 ```powershell
-# 1. service (same as everyone else — do not skip this)
+# 1. 服务（和别的宿主一样 —— 这步不能跳）
 pip install foxfetch
 
-# 2. plugin, into the DSH profile
+# 2. 插件，装进 DSH 的 profile
 cd "$env:USERPROFILE\.dsh\profiles\desktop"
 pnpm add dsh-foxfetch
 
-# 3. register it (keep the entries already in the file)
+# 3. 登记（保留文件里已有的条目）
 $pkg = Get-Content package.json -Raw | ConvertFrom-Json
 if ($pkg.dsh.profile.bundles -notcontains "dsh-foxfetch") {
   $pkg.dsh.profile.bundles += "dsh-foxfetch"
 }
 $pkg | ConvertTo-Json -Depth 20 | Set-Content package.json
 
-# 4. restart DSH
+# 4. 重启 DSH
 ```
 
-The result should look like this:
+改完 `package.json` 应该长这样：
 
 ```json
 {
@@ -181,7 +181,7 @@ The result should look like this:
 }
 ```
 
-`pnpm` not on PATH? DSH ships its own:
+**`pnpm` 不在 PATH 里？** DSH 自带一份：
 
 ```powershell
 $dsh  = "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies"
@@ -190,13 +190,13 @@ $pnpm = Join-Path $dsh "pnpm\bin\pnpm.cjs"
 & $node $pnpm add dsh-foxfetch
 ```
 
-After restarting DSH the tool list shows `foxfetch_probe`, `foxfetch_run`, `foxfetch_net`,
-`foxfetch_handoff`, `foxfetch_close`, `foxfetch_cleanup`, `foxfetch_status` — and no
-`mcp__foxfetch__*` entries.
+重启 DSH 后工具列表里应该有 `foxfetch_probe`、`foxfetch_run`、`foxfetch_net`、
+`foxfetch_handoff`、`foxfetch_close`、`foxfetch_cleanup`、`foxfetch_status` —— 并且**没有**
+`mcp__foxfetch__*` 这种重复条目。
 
-### Any other MCP client
+### 其它 MCP 客户端
 
-Most clients take the same stdio block:
+大多数客户端吃同一段 stdio 配置：
 
 ```json
 {
@@ -211,127 +211,121 @@ Most clients take the same stdio block:
 
 ---
 
-## What you get
+## 你会得到什么
 
-Seven tools:
+七个工具：
 
-| Tool | What it does |
+| 工具 | 作用 |
 |---|---|
-| `probe` | Classify a URL — `plain_http` / `needs_engine` / `blocked` — with the evidence |
-| `run` | Evaluate JavaScript in the engine; returns the value, console and request log |
-| `net` | Read the request log and console of a live context |
-| `handoff` | Export cookies (incl. HttpOnly), localStorage, UA; write a Playwright script |
-| `close` | Close one context (by id or origin) or all of them |
-| `cleanup` | Delete artifacts, close contexts, sweep temp scratch dirs |
-| `status` | Live contexts, artifact usage, environment check |
+| `probe` | 判断一个 URL 该走哪一层：`plain_http` / `needs_engine` / `blocked`，**附判据** |
+| `run` | 在引擎里执行 JS，返回结果 + console + 请求日志 |
+| `net` | 读当前上下文的请求日志和 console，不发新请求 |
+| `handoff` | 导出 cookie（含 HttpOnly）、localStorage、UA，并生成 Playwright 脚本 |
+| `close` | 关掉某个上下文（按 id 或 origin），或全关 |
+| `cleanup` | 删产物、关上下文、扫临时目录 |
+| `status` | 活着的上下文、产物占用、环境自检 |
 
-### Use the cheapest layer
+### 用最便宜的那一层
 
-| Situation | Use |
+| 情况 | 用什么 |
 |---|---|
-| Static HTML, JSON endpoints, RSS | plain HTTP — **do not call foxfetch** |
-| Content appears only after JS runs | `run` |
-| 403 / Cloudflare / DataDome / Kasada | `probe`, then `run` |
-| Someone needs to *see* the page | `handoff` → the generated Playwright script |
+| 静态 HTML、JSON 接口、RSS | 普通 HTTP —— **别调 foxfetch** |
+| 内容要等 JS 跑完才出现 | `run` |
+| 403 / Cloudflare / DataDome / Kasada | 先 `probe`，再 `run` |
+| 有人需要**看到**页面 | `handoff` → 生成的 Playwright 脚本 |
 
 ```
 probe("https://shop.example/item")
 → verdict: blocked
-  evidence: HTTP 403, DataDome (matched 'datadome'), 512 bytes, 0 visible text
-  suggestion: use run — the engine's TLS and JS profile match a real Firefox
+  evidence: HTTP 403, DataDome（命中 'datadome'）, 512 字节, 可见文本 0
+  suggestion: 用 run —— 引擎的 TLS 与 JS 指纹跟真 Firefox 一致
 ```
 
-The engine costs ~90 MB of RAM and ~3 s per open. On a page `curl` could have fetched, that buys
-nothing — hence `probe`.
+引擎每次开页面要 ~90 MB 内存、~3 秒。如果 `curl` 就能拿到的页面，用它纯属浪费 —— 这就是
+`probe` 存在的原因。
 
-### Contexts
+### 上下文保持
 
-One engine world per origin, kept alive between calls, so a multi-step flow is several small
-calls instead of one giant script:
+一个 origin 一个引擎世界，调用之间保持存活，所以多步流程是若干小调用，而不是一个巨型脚本：
 
 ```python
-run("window.step = 1", url="https://x.test")   # opens the page
-run("window.step + 1")                         # → 2, same document
+run("window.step = 1", url="https://x.test")   # 打开页面
+run("window.step + 1")                         # → 2，同一个文档
 run("fetch('/api/me').then(r => r.text())",
-    advance_ms=800, read="window.__last")      # carries the cookies earned above
+    advance_ms=800, read="window.__last")      # 带上前面挣到的 cookie
 ```
 
-A context dies on `close`, after `FOXFETCH_IDLE_SECONDS` (default 60) of silence, or when the pool
-exceeds `FOXFETCH_MAX_CONTEXTS` (default 2) — least recently used first.
+上下文会在这些情况下消失：`close`、静默超过 `FOXFETCH_IDLE_SECONDS`（默认 60 秒）、
+池子超过 `FOXFETCH_MAX_CONTEXTS`（默认 2 个，淘汰最久未用的）。
 
 ---
 
-## Configuration
+## 配置项
 
-| Variable | Default | Meaning |
+| 环境变量 | 默认值 | 含义 |
 |---|---|---|
-| `FOXFETCH_HOME` | `%LOCALAPPDATA%\foxfetch` | Artifact root (credentials pass through it) |
-| `FOXFETCH_MAX_CONTEXTS` | 2 | Live contexts before LRU eviction |
-| `FOXFETCH_IDLE_SECONDS` | 60 | Silence before a context is killed |
-| `FOXFETCH_TIMEOUT_MS` | 30000 | Default navigation budget |
-| `FOXFETCH_MAX_BYTES` | 65536 | Output cap before spilling to a file |
-| `FOXFETCH_ARTIFACT_TTL` | 86400 | Seconds before an artifact is deleted |
-| `FOXFETCH_ARTIFACT_MAX` | 67108864 | Artifact directory byte budget |
-| `FOXFETCH_REMIND_AFTER` | 600 | Seconds before responses start reminding about pending artifacts (0 disables) |
-| `FOXFETCH_PY` | — | Interpreter the DSH plugin starts |
+| `FOXFETCH_HOME` | `%LOCALAPPDATA%\foxfetch` | 产物目录（凭据会经过它） |
+| `FOXFETCH_MAX_CONTEXTS` | 2 | 存活上下文上限，超了淘汰最久未用 |
+| `FOXFETCH_IDLE_SECONDS` | 60 | 静默多久杀掉上下文 |
+| `FOXFETCH_TIMEOUT_MS` | 30000 | 默认导航预算 |
+| `FOXFETCH_MAX_BYTES` | 65536 | 输出上限，超了落盘 |
+| `FOXFETCH_ARTIFACT_TTL` | 86400 | 产物自动过期的秒数 |
+| `FOXFETCH_ARTIFACT_MAX` | 67108864 | 产物目录字节预算 |
+| `FOXFETCH_REMIND_AFTER` | 600 | 超过多少秒开始提醒清理（0 = 关闭） |
+| `FOXFETCH_PY` | — | DSH 插件启动用的解释器 |
 
-## Safety
+## 安全
 
-`handoff` writes **live credentials** — cookies including the HttpOnly ones page script cannot
-read. They land under `FOXFETCH_HOME`, owner-only, and expire after `FOXFETCH_ARTIFACT_TTL`.
+`handoff` 写出的是**活的凭据** —— 包括页面 JS 读不到的 HttpOnly cookie。它们落在
+`FOXFETCH_HOME` 下，权限仅本人可读，超过 `FOXFETCH_ARTIFACT_TTL` 自动删除。
 
-Every tool response reports what is still on disk, and once a file is older than
-`FOXFETCH_REMIND_AFTER` the response grows a `reminder` telling the agent to call `cleanup` and to
-pass `keep=[...]` for anything the user still needs to look at. The field disappears the moment
-cleanup runs, so a stale reminder is a visible bug rather than a silent one.
+每次工具返回都会报告磁盘上还留着什么；某个文件超过 `FOXFETCH_REMIND_AFTER` 后，返回里会多出
+一个 `reminder`，叫 agent 调 `cleanup`，并用 `keep=[...]` 保住用户还要看的东西。跑完 cleanup
+这个字段立刻消失 —— 所以**残留的提醒就是明确的 bug**，不会静默发生。
 
-## What it is not
+## 它不做什么
 
-- Not a screenshot tool, not a clicker, not a layout engine — Chromium does that, once it has the
-  identity `handoff` exported.
-- Not a session store: every context is fresh, nothing survives `close`.
-- Not a fingerprint randomiser: guessing a profile that matches nobody is worse than sending a
-  real Firefox.
+- 不截图、不点击、不排版 —— 那些交给 Chromium，前提是拿到 `handoff` 导出的身份。
+- 不保存会话：每个上下文都是全新的，`close` 之后什么都不剩。
+- 不做指纹随机化：随便猜一个和谁都不像的配置，比直接冒充真 Firefox 更容易被识别。
 
-## Development
+## 开发
 
 ```bash
 pip install -e '.[dev]'
-pytest -q      # 45 tests, no network
+pytest -q      # 45 个测试，不联网
 mypy src       # strict
 ```
 
 ```bash
-# when github.com:443 is reset but api.github.com answers, push through the API
+# github.com:443 被重置但 api.github.com 通的时候，用 API 推送
 python tools/push_via_api.py --repo <owner>/<name> --dry-run
 ```
 
-The tests encode the bugs this rewrite exists to prevent: a clip that split UTF-8 sequences, a URL
-compare that ignored the trailing slash, `sameSite: "Default"` rejected by Playwright, a `cleanup`
-that only deleted expired files, and a runaway browser left behind when the screenshot threw.
+测试里固化的就是这次重写要防的坑：按字节截断中文出 `�`、URL 尾斜杠比较不匹配、
+`sameSite: "Default"` 被 Playwright 拒绝、`cleanup` 只删过期文件、截图抛异常时留下孤儿浏览器。
 
-## Troubleshooting
+## 排错
 
-| Symptom | Cause | Fix |
+| 症状 | 原因 | 修法 |
 |---|---|---|
-| `cannot start the Python service` (DSH) | the plugin found a different interpreter | set `FOXFETCH_PY` to the absolute path |
-| `ModuleNotFoundError: mcp.server.fastmcp` | `mcp` 2.x installed | `pip install "mcp>=1.30,<2"` |
-| `no live context for that origin` | context idled out (60 s) or was evicted | pass `url` again, or keep `context_id` |
-| `navigation produced an empty document` | slow page, or one that needs a real renderer | raise `timeout_ms`, or use `handoff` + Chromium |
-| tools appear twice | two entries in one host | remove one |
-| `pip install` stops mid-download | flaky network to `files.pythonhosted.org` | retry, or `pip install --proxy http://127.0.0.1:7897 foxfetch` |
+| `cannot start the Python service`（DSH） | 插件找到了另一个解释器 | 把 `FOXFETCH_PY` 设成绝对路径 |
+| `ModuleNotFoundError: mcp.server.fastmcp` | 装了 `mcp` 2.x | `pip install "mcp>=1.30,<2"` |
+| `no live context for that origin` | 上下文空闲超时（60 秒）或被淘汰 | 再传一次 `url`，或保留 `context_id` |
+| `navigation produced an empty document` | 页面慢，或需要真渲染器 | 调大 `timeout_ms`，或走 `handoff` + Chromium |
+| 工具出现两遍 | 同一个宿主装了两个入口 | 删掉一个 |
+| `pip install` 下到一半断 | 到 `files.pythonhosted.org` 的网络不稳 | 重试，或 `pip install --proxy http://127.0.0.1:7897 foxfetch` |
 
-## Uninstall
+## 卸载
 
 ```bash
 pip uninstall foxfetch
 ```
 
-Artifacts: `%LOCALAPPDATA%\foxfetch` (Windows) or `~/.local/share/foxfetch`. Then delete the host
-entry — the `mcpServers` block, the `[mcp_servers.foxfetch]` table, or the `dsh-foxfetch`
-dependency plus its bundle line.
+产物目录：Windows 是 `%LOCALAPPDATA%\foxfetch`，其他平台是 `~/.local/share/foxfetch`。
+然后删掉宿主里的入口 —— `mcpServers` 那段、`[mcp_servers.foxfetch]` 那个表，或者
+`dsh-foxfetch` 依赖加 bundles 里那一行。
 
-## Licence
+## 许可
 
-MIT. The engine (`ruyijs`) is a separate project under AGPL-3.0; foxfetch only calls it — no
-ruyijs code is bundled.
+MIT。引擎 `ruyijs` 是另一个项目，AGPL-3.0；foxfetch 只是调用它，不包含任何 ruyijs 代码。
