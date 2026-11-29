@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "foxfetch"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fetch pages through a real Firefox engine (ruyijs) for AI agents: pass bot checks, run the page's own JavaScript, then hand the identity to Chromium when a screenshot is needed."
 readme = "README.md"
 requires-python = ">=3.10"
