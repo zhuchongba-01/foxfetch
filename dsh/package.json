@@ -1,18 +1,46 @@
 {
-  "name": "dsh-tool-foxfetch",
+  "name": "dsh-foxfetch",
   "version": "0.1.0",
-  "description": "DSH entry for foxfetch: Firefox-engine page fetching, forwarded to the Python service over MCP.",
+  "description": "DSH plugin for foxfetch: read a page through a real Firefox engine (pass bot checks, run the page's own JavaScript), then hand the identity to Chromium for a screenshot. Forwards to the Python service over MCP.",
   "license": "MIT",
   "type": "module",
   "main": "index.js",
-  "files": ["index.js", "cordis.patch.yml"],
-  "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.1"
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-plugins",
+    "deepseek-harness",
+    "foxfetch",
+    "mcp",
+    "ruyijs",
+    "firefox",
+    "anti-bot",
+    "web-scraping"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhuchongba-01/foxfetch.git",
+    "directory": "dsh"
+  },
+  "homepage": "https://github.com/zhuchongba-01/foxfetch/tree/master/dsh",
+  "bugs": {
+    "url": "https://github.com/zhuchongba-01/foxfetch/issues"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
   },
   "engines": {
     "node": ">=18"

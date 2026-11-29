@@ -101,12 +101,12 @@ for the DSH UI. No logic lives in JavaScript.
 ```powershell
 $profile = "$env:USERPROFILE\.dsh\profiles\desktop"
 # 1. clone next to the other dev plugins
-git clone <repo-url> "$env:USERPROFILE\.dsh\plugins\dsh-tool-foxfetch"
+git clone <repo-url> "$env:USERPROFILE\.dsh\plugins\dsh-foxfetch"
 # 2. register it in the profile
 $pkg = Get-Content "$profile\package.json" -Raw | ConvertFrom-Json
-$pkg.dependencies | Add-Member -Force -NotePropertyName "dsh-tool-foxfetch" `
-  -NotePropertyValue "link:C:/Users/$env:USERNAME/.dsh/plugins/dsh-tool-foxfetch"
-$pkg.dsh.profile.bundles += "dsh-tool-foxfetch"
+$pkg.dependencies | Add-Member -Force -NotePropertyName "dsh-foxfetch" `
+  -NotePropertyValue "link:C:/Users/$env:USERNAME/.dsh/plugins/dsh-foxfetch"
+$pkg.dsh.profile.bundles += "dsh-foxfetch"
 $pkg | ConvertTo-Json -Depth 20 | Set-Content "$profile\package.json"
 # 3. install and restart the harness
 Push-Location $profile; pnpm install; Pop-Location
