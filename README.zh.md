@@ -29,15 +29,33 @@ pip install foxfetch
 python -m foxfetch doctor
 ```
 
-**第 3 步：接你的 agent** —— 对号入座，挑一行复制
+**第 3 步：接你的 agent** —— 这一步**各家不一样**，因为它们不在同一个平台上：
 
-| 你的 agent | 执行这条 |
-|---|---|
-| **Pi** | `pi mcp add foxfetch -- python -m foxfetch serve` |
-| **Claude Code** | `claude mcp add foxfetch -- python -m foxfetch serve` |
-| **Codex** | 见下面 [Codex 一节](#codex) |
-| **DeepSeek Harness** | 见下面 [DSH 一节](#deepseek-harness) |
-| **其它 MCP 客户端** | `command: python`，`args: ["-m", "foxfetch", "serve"]` |
+```
+                        服务（只有一份，大家共用）
+                 python -m foxfetch serve   ← pip install foxfetch
+                              ▲
+              ┌───────────────┴────────────────┐
+              │                                │
+    MCP 客户端（Pi、Claude Code、      DeepSeek Harness
+    Codex、其它）                      （有原生插件机制）
+    → 写一段配置指向上面那条命令        → 装一个 npm 插件，插件再转发给上面
+              │                                │
+    Pi:       pi mcp add foxfetch      cd ~/.dsh/profiles/desktop
+              -- python -m foxfetch      pnpm add dsh-foxfetch
+              serve                      （再登记到 dsh.profile.bundles）
+```
+
+| 你的 agent | 平台 | 你要给它装什么 |
+|---|---|---|
+| **Pi** | MCP | `pi mcp add foxfetch -- python -m foxfetch serve` |
+| **Claude Code** | MCP | `claude mcp add foxfetch -- python -m foxfetch serve` |
+| **Codex** | MCP | 在 `~/.codex/config.toml` 加一个 `[mcp_servers.foxfetch]` 表 → [步骤](#codex) |
+| **DeepSeek Harness** | **npm 插件** | 在 profile 里 `pnpm add dsh-foxfetch` → [步骤](#deepseek-harness) |
+| **其它 MCP 客户端** | MCP | `command: python`，`args: ["-m", "foxfetch", "serve"]` |
+
+**只有 DSH 需要那个 npm 包。** 其它 MCP 客户端都是直接跟 Python 服务说话，所以
+`pip install foxfetch` 是它们**唯一**需要装的。
 
 **第 4 步：验证真的通了** —— 让你的 agent 调用
 
@@ -56,6 +74,11 @@ foxfetch_run(js="navigator.userAgent", url="https://example.com")
 ## 详细安装
 
 ### 前置要求
+
+这里涉及**两个平台**，注意区分：
+
+- **服务** —— 一个 Python 包，`pip install foxfetch`，所有宿主共用。
+- **宿主入口** —— 各家机制不同：Pi / Claude Code / Codex 是 MCP 配置条目，DSH 是 npm 插件。
 
 - **Python 3.10+** —— 就这一条。Chromium 是可选的（只有截图才需要）。
 - 引擎 `ruyijs`（44 MB 的 wheel）会作为依赖自动装上。

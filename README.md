@@ -30,15 +30,35 @@ pip install foxfetch
 python -m foxfetch doctor
 ```
 
-**3. Connect your agent** — pick one line, copy it:
+**3. Connect your agent** — this step differs per host, because the hosts live on different
+platforms:
 
-| Your agent | Run this |
-|---|---|
-| **Pi** | `pi mcp add foxfetch -- python -m foxfetch serve` |
-| **Claude Code** | `claude mcp add foxfetch -- python -m foxfetch serve` |
-| **Codex** | see [`[mcp_servers.foxfetch]` below](#codex) |
-| **DeepSeek Harness** | see [DSH below](#deepseek-harness) |
-| **Other MCP client** | `command: python`, `args: ["-m", "foxfetch", "serve"]` |
+```
+                        the service (one, shared)
+                 python -m foxfetch serve   ← pip install foxfetch
+                              ▲
+              ┌───────────────┴────────────────┐
+              │                                │
+   MCP clients (Pi, Claude Code,      DeepSeek Harness
+   Codex, anything else)              (native plugin API)
+   → a config entry pointing          → an npm plugin that forwards
+     at the command above               to the command above
+              │                                │
+   Pi:        pi mcp add foxfetch     cd ~/.dsh/profiles/desktop
+              -- python -m foxfetch     pnpm add dsh-foxfetch
+              serve                     (+ add to dsh.profile.bundles)
+```
+
+| Your agent | Platform | What you install for it |
+|---|---|---|
+| **Pi** | MCP | `pi mcp add foxfetch -- python -m foxfetch serve` |
+| **Claude Code** | MCP | `claude mcp add foxfetch -- python -m foxfetch serve` |
+| **Codex** | MCP | a `[mcp_servers.foxfetch]` table in `~/.codex/config.toml` → [steps](#codex) |
+| **DeepSeek Harness** | **npm plugin** | `pnpm add dsh-foxfetch` in the profile → [steps](#deepseek-harness) |
+| **Other MCP client** | MCP | `command: python`, `args: ["-m", "foxfetch", "serve"]` |
+
+Only DSH needs the npm package. Every MCP client talks to the Python service directly, so
+`pip install foxfetch` is the **only** install they need.
 
 **4. Prove it works** — ask your agent:
 
@@ -57,6 +77,12 @@ agent is not talking to the engine — nothing else will work until you fix it.
 ## Detailed install
 
 ### Requirements
+
+There are two platforms involved, and it matters:
+
+- **the service** — one Python package, `pip install foxfetch`, shared by every host.
+- **the host entry** — a different mechanism per host: an MCP config entry for Pi / Claude
+  Code / Codex, an npm plugin for DSH.
 
 - **Python 3.10+** — that is all. Chromium is optional (screenshots only).
 - The `ruyijs` engine (44 MB wheel) comes in automatically as a dependency.
