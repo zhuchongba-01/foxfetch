@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "foxfetch"
+version = "0.1.0"
+description = "Fetch pages through a real Firefox engine (ruyijs) for AI agents: pass bot checks, run the page's own JavaScript, then hand the identity to Chromium when a screenshot is needed."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["mcp", "ruyijs", "firefox", "anti-bot", "scraping", "playwright", "agent"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+]
+# `mcp` stays below 2: 2.x renamed FastMCP to MCPServer and the import path here
+# would raise ModuleNotFoundError on a fresh machine.
+dependencies = [
+  "mcp>=1.30,<2",
+  "ruyijs>=0.4.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "mypy>=1.10"]
+
+[project.scripts]
+foxfetch = "foxfetch.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/foxfetch"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

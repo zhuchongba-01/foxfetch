@@ -1,0 +1,20 @@
+{
+  "name": "dsh-tool-foxfetch",
+  "version": "0.1.0",
+  "description": "DSH entry for foxfetch: Firefox-engine page fetching, forwarded to the Python service over MCP.",
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "files": ["index.js", "cordis.patch.yml"],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

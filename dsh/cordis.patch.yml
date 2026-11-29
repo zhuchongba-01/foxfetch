@@ -1,0 +1,5 @@
+# dsh-tool-foxfetch bundle patch: mount the foxfetch tools.
+# Install this plugin OR an MCP entry for the same service, never both.
+- insert:
+    - id: tool-foxfetch
+      name: 'dsh-tool-foxfetch'

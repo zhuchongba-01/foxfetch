@@ -1,0 +1,176 @@
+# SETUP — instructions for the agent doing the install
+
+This file is written for an **agent executing an installation on a new machine**. Work through
+the steps in order; each one has an acceptance check. If a check fails, take its failure branch
+instead of moving on.
+
+After this document, the machine must be able to: run a site's own JavaScript in a real Firefox
+engine, and hand that identity to Chromium for a screenshot.
+
+---
+
+## 0. Detect the hosts — do not ask the user
+
+The user does not know which entry to install, and guessing is worse than detecting. Run the
+checks and record the answers:
+
+```powershell
+[ordered]@{
+  dsh    = (Test-Path "$env:USERPROFILE\.dsh\profiles\desktop\package.json") -or
+           (Test-Path "$env:ProgramFiles\Deepseek Harness\DeepSeek Harness.exe") -or
+           (Test-Path "D:\Program Files\Deepseek Harness\DeepSeek Harness.exe")
+  pi     = (Test-Path "$env:USERPROFILE\.pi\agent") -or (Get-Command pi -ErrorAction SilentlyContinue)
+  claude = (Test-Path "$env:USERPROFILE\.claude") -or (Get-Command claude -ErrorAction SilentlyContinue)
+  codex  = (Test-Path "$env:USERPROFILE\.codex\config.toml") -or (Get-Command codex -ErrorAction SilentlyContinue)
+  other  = $false   # opencode, gemini, zcode, workbuddy …: check for their config dirs
+}
+```
+
+```bash
+# same thing on Linux/macOS
+test -f ~/.dsh/profiles/desktop/package.json && echo dsh
+command -v pi >/dev/null && test -d ~/.pi/agent && echo pi
+command -v claude >/dev/null && test -d ~/.claude && echo claude
+test -f ~/.codex/config.toml && echo codex
+```
+
+## 1. Install the service (always, exactly once)
+
+```bash
+pip install foxfetch
+python -m foxfetch doctor
+```
+
+**Acceptance:** `python -m foxfetch doctor` exits 0 and prints `"ok": true`.
+`warnings` may mention Chromium — that is not fatal.
+
+**Failure branches:**
+
+| Doctor says | Do |
+|---|---|
+| `ruyijs` missing or < 0.4.5 | `pip install -U 'ruyijs>=0.4.5'` |
+| `mcp` >= 2.x | `pip install 'mcp>=1.30,<2'` — 2.x renamed `FastMCP` and this server will not import |
+| Chromium not found | optional: `npx playwright install chromium`. Skip unless the user needs screenshots |
+
+Never edit the package to work around a version: fix the environment.
+
+## 2. Choose one entry **per host** — not one entry overall
+
+A machine may run several hosts. Install each host's best entry; never install two entries
+**into the same host**.
+
+| Detected host | Install | Why |
+|---|---|---|
+| **dsh** | the plugin in `dsh/` | DSH has a native plugin API: typed tool cards, parameter rendering, no name collisions |
+| **pi** | `mcpServers` entry in `~/.pi/agent/mcp.json` | Pi speaks MCP |
+| **claude** | `claude mcp add foxfetch -- python -m foxfetch serve` | Claude Code speaks MCP |
+| **codex** | `[mcp_servers.foxfetch]` in `~/.codex/config.toml` | Codex speaks MCP |
+| **other** | print the config snippet `{"command":"python","args":["-m","foxfetch","serve"]}` for the user to paste | no universal registry |
+
+### The one hard rule
+
+> **One entry per host.** A host with both the plugin and an MCP entry exposes the same seven
+> tools twice (`foxfetch_run` and `mcp__foxfetch__run`), and the model has to guess.
+
+Before installing, check for an existing entry and remove it:
+
+```bash
+# Pi
+python - <<'PY'
+import json, pathlib
+p = pathlib.Path.home() / ".pi/agent/mcp.json"
+print(json.loads(p.read_text()) if p.exists() else "no pi config")
+PY
+
+# Claude
+claude mcp list
+
+# DSH: a plugin listed in the profile's package.json dsh.profile.bundles
+python - <<'PY'
+import json, pathlib
+p = pathlib.Path.home() / ".dsh/profiles/desktop/package.json"
+print(json.loads(p.read_text()).get("dsh", {}) if p.exists() else "no dsh profile")
+PY
+```
+
+## 3. Host: DSH (native plugin)
+
+The plugin is a thin forwarder: it starts `python -m foxfetch serve` once and reshapes results
+for the DSH UI. No logic lives in JavaScript.
+
+```powershell
+$profile = "$env:USERPROFILE\.dsh\profiles\desktop"
+# 1. clone next to the other dev plugins
+git clone <repo-url> "$env:USERPROFILE\.dsh\plugins\dsh-tool-foxfetch"
+# 2. register it in the profile
+$pkg = Get-Content "$profile\package.json" -Raw | ConvertFrom-Json
+$pkg.dependencies | Add-Member -Force -NotePropertyName "dsh-tool-foxfetch" `
+  -NotePropertyValue "link:C:/Users/$env:USERNAME/.dsh/plugins/dsh-tool-foxfetch"
+$pkg.dsh.profile.bundles += "dsh-tool-foxfetch"
+$pkg | ConvertTo-Json -Depth 20 | Set-Content "$profile\package.json"
+# 3. install and restart the harness
+Push-Location $profile; pnpm install; Pop-Location
+```
+
+**Acceptance:** after restarting DSH, the tool list shows `foxfetch_probe`, `foxfetch_run`,
+`foxfetch_net`, `foxfetch_handoff`, `foxfetch_cleanup`, `foxfetch_status` — and **no**
+`mcp__foxfetch__*` entries.
+
+## 4. Host: MCP clients
+
+```json
+{
+  "mcpServers": {
+    "foxfetch": {
+      "command": "python",
+      "args": ["-m", "foxfetch", "serve"],
+      "description": "Firefox-engine page fetching: pass bot checks, run the page's own JS, hand identity to Chromium."
+    }
+  }
+}
+```
+
+Use the **absolute** interpreter path when several Pythons exist:
+
+```powershell
+(Get-Command python).Source
+```
+
+**Acceptance:** the client lists `foxfetch` with 7 tools. In Pi that is `pi mcp list`.
+
+## 5. Final check — from the host, not from a shell
+
+Ask the host to call `foxfetch_status`. It must return `ok: true` and name the ruyijs version.
+Then run the one end-to-end call that proves the wiring:
+
+```
+foxfetch_run(js="navigator.userAgent", url="https://example.com")
+```
+
+**Acceptance:** the result contains `Firefox/160.0` (or whatever the installed ruyijs reports).
+A user agent that says `Python-urllib` or `HeadlessChrome` means the call did not reach the
+engine — fix that before reporting success.
+
+Then close what you opened:
+
+```
+foxfetch_cleanup(scope="all")
+```
+
+---
+
+## Failure handling
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `cannot start the Python service` | `pip install` went to a different interpreter | set `FOXFETCH_PY` to the absolute path used by `pip` |
+| `ModuleNotFoundError: mcp.server.fastmcp` | `mcp` 2.x installed | `pip install 'mcp>=1.30,<2'` |
+| `no live context for that origin` | the context idled out or was evicted | pass `url` again |
+| `navigation produced an empty document` | the page needs longer, or a real browser | raise `timeout_ms`, or use `handoff` + Chromium |
+| tools appear twice | two entries in one host | remove one (step 2) |
+
+## Cleanup after the install
+
+Delete anything the install created outside the package and the host config: cloned repos in a
+temp path, `pip` build directories, downloaded browsers you decided against. The service keeps
+nothing in the plugin directory.
