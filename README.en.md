@@ -18,24 +18,24 @@ when a screenshot is needed.
 pip install foxfetch
 ```
 
-**DSH (DeepSeek Harness) install command:**
+**DSH (DeepSeek Harness) install command** — one line:
 
 ```powershell
-cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add dsh-foxfetch
+foxfetch dsh-install
 ```
 
-Then add `"dsh-foxfetch"` to `dsh.profile.bundles` in that folder's `package.json` and restart
-DSH.
+It installs the plugin into the DSH profile and edits `package.json` for you (dependency plus
+`dsh.profile.bundles`). Restart DSH afterwards. Add `--dry-run` to see the change without
+writing it.
 
-**Everything else install command:**
+**Everything else install command** — config only, no package:
 
 ```bash
 pi mcp add foxfetch -- python -m foxfetch serve        # Pi
 claude mcp add foxfetch -- python -m foxfetch serve    # Claude Code
 ```
 
-Codex and other MCP clients need config only, no package — see [below](#detailed-install).
+Codex and other MCP clients: see [below](#detailed-install).
 
 ## Verify
 
@@ -133,34 +133,21 @@ command = "python"
 args = ["-m", "foxfetch", "serve"]
 ```
 
-### DeepSeek Harness
-
-DSH has a native plugin API, so it gets a real plugin instead of an MCP entry. The plugin holds
-no logic — it starts the same Python service and reshapes results for the DSH UI.
-
-> **DSH needs two installs, not one:** the service (`pip`, step 1) **and** the plugin (npm).
-> The plugin is only a forwarder; without the service it fails immediately with
-> `cannot start the Python service`.
+### DeepSeek Harness (DSH)
 
 ```powershell
-# 1. service (same as everyone else — do not skip this)
 pip install foxfetch
-
-# 2. plugin, into the DSH profile
-cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add dsh-foxfetch
-
-# 3. register it (keep the entries already in the file)
-$pkg = Get-Content package.json -Raw | ConvertFrom-Json
-if ($pkg.dsh.profile.bundles -notcontains "dsh-foxfetch") {
-  $pkg.dsh.profile.bundles += "dsh-foxfetch"
-}
-$pkg | ConvertTo-Json -Depth 20 | Set-Content package.json
-
-# 4. restart DSH
+foxfetch dsh-install
 ```
 
-The result should look like this:
+`dsh-install` does this:
+
+1. locates the profile (`%USERPROFILE%\.dsh\profiles\desktop`, overridable with `DSH_HOME`)
+2. runs `pnpm add dsh-foxfetch` (falls back to the pnpm DSH ships, then to `npm install`)
+3. writes `"dsh-foxfetch"` into `dependencies` **and** `dsh.profile.bundles` of `package.json`
+4. prints the restart note; it never starts DSH for you
+
+The resulting `package.json`:
 
 ```json
 {
@@ -181,18 +168,15 @@ The result should look like this:
 }
 ```
 
-`pnpm` not on PATH? DSH ships its own:
+**No profile directory?** Start DSH once (wait for the main window), quit it, run the command
+again — DSH creates the profile on first launch and would overwrite a hand-made one.
 
-```powershell
-$dsh  = "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies"
-$node = Join-Path $dsh "node\bin\node.exe"
-$pnpm = Join-Path $dsh "pnpm\bin\pnpm.cjs"
-& $node $pnpm add dsh-foxfetch
-```
+**Editing the plugin?** Replace that dependency with
+`"dsh-foxfetch": "link:C:/your/path/foxfetch/dsh"` and run `pnpm install` there.
 
 After restarting DSH the tool list shows `foxfetch_probe`, `foxfetch_run`, `foxfetch_net`,
 `foxfetch_handoff`, `foxfetch_close`, `foxfetch_cleanup`, `foxfetch_status` — and no
-`mcp__foxfetch__*` entries.
+`mcp__foxfetch__*` duplicates.
 
 ### Any other MCP client
 

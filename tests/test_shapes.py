@@ -76,3 +76,38 @@ def test_purge_deletes_fresh_artifacts_but_spares_the_kept_one(tmp_path, monkeyp
     result = shapes.purge_artifacts(protect=[str(keep)])
     assert result["removed"] == 1
     assert keep.exists() and not drop.exists()
+
+
+# ── dsh-install ─────────────────────────────────────────────────────────────
+
+
+def test_dsh_patch_adds_dependency_and_bundle_without_touching_the_rest() -> None:
+    from foxfetch.dsh_install import patch_manifest, plan
+
+    manifest = {
+        "name": "dsh-profile-desktop",
+        "private": True,
+        "dependencies": {"dsh-breach": "link:C:/x"},
+        "dsh": {"profile": {"bundles": ["@deepseek-ai/dsh-base", "dsh-breach"]}},
+    }
+    assert plan(manifest) == (True, True)
+    patched = patch_manifest(manifest, install=True)
+    assert patched["dependencies"]["dsh-breach"] == "link:C:/x"
+    assert patched["dependencies"]["dsh-foxfetch"] == "^0.1.1"
+    assert patched["dsh"]["profile"]["bundles"][-1] == "dsh-foxfetch"
+    assert patched["name"] == "dsh-profile-desktop"
+
+
+def test_dsh_patch_is_idempotent() -> None:
+    from foxfetch.dsh_install import patch_manifest, plan
+
+    once = patch_manifest({"dependencies": {}, "dsh": {"profile": {"bundles": []}}}, install=True)
+    assert plan(once) == (False, False)
+    twice = patch_manifest(once, install=True)
+    assert twice["dsh"]["profile"]["bundles"].count("dsh-foxfetch") == 1
+
+
+def test_dsh_plan_handles_a_manifest_without_sections() -> None:
+    from foxfetch.dsh_install import plan
+
+    assert plan({}) == (True, True)

@@ -134,24 +134,16 @@ DSH has a native plugin API, and the plugin is published on npm. It holds **no l
 starts the service once and reshapes results for the DSH UI.
 
 ```powershell
-$profile = "$env:USERPROFILE\.dsh\profiles\desktop"
-
-# 1. install the plugin into the profile
-Push-Location $profile
-pnpm add dsh-foxfetch
-Pop-Location
-
-# 2. register the bundle (keep the entries already there)
-$pkg = Get-Content "$profile\package.json" -Raw | ConvertFrom-Json
-if ($pkg.dsh.profile.bundles -notcontains "dsh-foxfetch") {
-  $pkg.dsh.profile.bundles += "dsh-foxfetch"
-}
-$pkg | ConvertTo-Json -Depth 20 | Set-Content "$profile\package.json"
-
-# 3. restart DSH
+pip install foxfetch        # the service (step 1, if not done yet)
+foxfetch dsh-install        # the plugin, and the two JSON lines it needs
 ```
 
-`~/.dsh/profiles/desktop/package.json` should end up looking like this:
+`foxfetch dsh-install` locates the profile (honours `DSH_HOME`), runs
+`pnpm add dsh-foxfetch` (falling back to the pnpm bundled with DSH, then to `npm install`), and
+writes the dependency plus the bundle entry into `package.json`. `--dry-run` shows the change
+without writing anything, `--skip-pnpm` only patches the JSON.
+
+The resulting `~/.dsh/profiles/desktop/package.json`:
 
 ```json
 {
@@ -172,18 +164,21 @@ $pkg | ConvertTo-Json -Depth 20 | Set-Content "$profile\package.json"
 }
 ```
 
-**`pnpm` is not on PATH?** DSH ships its own:
+**No profile directory yet?** Start DSH once, quit it, then run the command — the profile is
+created on first launch and a hand-made one would be overwritten.
+
+Doing it by hand instead (any package manager):
 
 ```powershell
-$dsh  = "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies"
-$node = Join-Path $dsh "node\bin\node.exe"
-$pnpm = Join-Path $dsh "pnpm\bin\pnpm.cjs"
-& $node $pnpm add dsh-foxfetch
+$profile = "$env:USERPROFILE\.dsh\profiles\desktop"
+Push-Location $profile
+pnpm add dsh-foxfetch
+Pop-Location
+# then add "dsh-foxfetch" to dsh.profile.bundles by hand and restart DSH
 ```
 
 **Editing the plugin itself?** Link a checkout instead of the published package — replace the
-dependency with `"dsh-foxfetch": "link:C:/Users/<you>/.dsh/plugins/dsh-foxfetch"` after
-`git clone https://github.com/zhuchongba-01/foxfetch` anywhere you like.
+dependency with `"dsh-foxfetch": "link:C:/Users/<you>/foxfetch/dsh"` after cloning the repo.
 
 ### Anything else (opencode, gemini, zcode, custom)
 

@@ -17,23 +17,23 @@
 pip install foxfetch
 ```
 
-**DSH（DeepSeek Harness）安装指令：**
+**DSH（DeepSeek Harness）安装指令** —— 一条就够：
 
 ```powershell
-cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add dsh-foxfetch
+foxfetch dsh-install
 ```
 
-再把 `"dsh-foxfetch"` 加进该目录 `package.json` 的 `dsh.profile.bundles`，重启 DSH。
+它会把插件装进 DSH profile、并自动改好 `package.json`（依赖 + `dsh.profile.bundles`）。
+完事重启 DSH 即可。加 `--dry-run` 只看不改。
 
-**其余软件安装指令：**
+**其余软件安装指令** —— 只写配置，不用装包：
 
 ```bash
 pi mcp add foxfetch -- python -m foxfetch serve        # Pi
 claude mcp add foxfetch -- python -m foxfetch serve    # Claude Code
 ```
 
-Codex 和其它 MCP 客户端只写配置、不装包，见[下文](#详细安装)。
+Codex 和其它 MCP 客户端见[下文](#详细安装)。
 
 ## 验证
 
@@ -134,33 +134,21 @@ command = "python"
 args = ["-m", "foxfetch", "serve"]
 ```
 
-### DeepSeek Harness
-
-DSH 有原生插件机制，所以给它装插件而不是 MCP 条目。插件里**没有任何逻辑** —— 它启动同一个
-Python 服务，只负责把结果整理成 DSH 的卡片样式。
-
-> **DSH 要装两样，不是一样**：服务（`pip`，第 1 步）**加上**插件（npm）。
-> 插件只是转发壳，没有服务会立刻报 `cannot start the Python service`。
+### DeepSeek Harness（DSH）
 
 ```powershell
-# 1. 服务（和别的宿主一样 —— 这步不能跳）
 pip install foxfetch
-
-# 2. 插件，装进 DSH 的 profile
-cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add dsh-foxfetch
-
-# 3. 登记（保留文件里已有的条目）
-$pkg = Get-Content package.json -Raw | ConvertFrom-Json
-if ($pkg.dsh.profile.bundles -notcontains "dsh-foxfetch") {
-  $pkg.dsh.profile.bundles += "dsh-foxfetch"
-}
-$pkg | ConvertTo-Json -Depth 20 | Set-Content package.json
-
-# 4. 重启 DSH
+foxfetch dsh-install
 ```
 
-改完 `package.json` 应该长这样：
+`dsh-install` 做的事：
+
+1. 找到 profile 目录（`%USERPROFILE%\.dsh\profiles\desktop`，可用 `DSH_HOME` 覆盖）
+2. 跑 `pnpm add dsh-foxfetch`（pnpm 不在就用 DSH 自带的；都没有则退回 `npm install`）
+3. 把 `"dsh-foxfetch"` 写进 `package.json` 的 `dependencies` 和 `dsh.profile.bundles`
+4. 打印重启提示；**不会**自动启动 DSH
+
+改完的 `package.json` 应该长这样：
 
 ```json
 {
@@ -181,18 +169,15 @@ $pkg | ConvertTo-Json -Depth 20 | Set-Content package.json
 }
 ```
 
-**`pnpm` 不在 PATH 里？** DSH 自带一份：
+**profile 目录不存在？** 先启动一次 DSH（等主窗口出现）再退出，然后重跑这条命令 ——
+DSH 首次启动时才生成 profile，手建会被它覆盖。
 
-```powershell
-$dsh  = "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies"
-$node = Join-Path $dsh "node\bin\node.exe"
-$pnpm = Join-Path $dsh "pnpm\bin\pnpm.cjs"
-& $node $pnpm add dsh-foxfetch
-```
+**想改插件源码？** 把这个依赖换成 `"dsh-foxfetch": "link:C:/你的路径/foxfetch/dsh"`，
+再在那个目录跑一次 `pnpm install`。
 
-重启 DSH 后工具列表里应该有 `foxfetch_probe`、`foxfetch_run`、`foxfetch_net`、
-`foxfetch_handoff`、`foxfetch_close`、`foxfetch_cleanup`、`foxfetch_status` —— 并且**没有**
-`mcp__foxfetch__*` 这种重复条目。
+重启 DSH 后工具列表里应有 `foxfetch_probe`、`foxfetch_run`、`foxfetch_net`、
+`foxfetch_handoff`、`foxfetch_close`、`foxfetch_cleanup`、`foxfetch_status`，并且**没有**
+`mcp__foxfetch__*` 这类重复条目。
 
 ### 其它 MCP 客户端
 

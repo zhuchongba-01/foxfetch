@@ -27,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command")
 
     sub.add_parser("serve", help="start the MCP stdio server (default)")
+    dsh_parser = sub.add_parser("dsh-install", help="install the DSH plugin into the DSH profile")
+    dsh_parser.add_argument("--dry-run", action="store_true", help="show the change without writing")
+    dsh_parser.add_argument("--skip-pnpm", action="store_true", help="only patch package.json")
     sub.add_parser("doctor", help="check python, ruyijs, mcp, chromium and artifact usage")
     sub.add_parser("status", help="list live contexts and artifact usage")
 
@@ -53,6 +56,10 @@ def main(argv: list[str] | None = None) -> int:
 
         serve()
         return 0
+    if command == "dsh-install":
+        from .dsh_install import install
+
+        return install(dry_run=args.dry_run, skip_pnpm=args.skip_pnpm)
     if command == "doctor":
         report = run_doctor()
         _print(report)
