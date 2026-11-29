@@ -9,40 +9,26 @@ Model Context Protocol, reshaping the result for the DSH UI.
 
 ## Install
 
+One command, no hand-edited JSON:
+
 ```bash
-pip install foxfetch            # the service — all the logic lives in Python
+pip install foxfetch          # the Python service (required)
+npx dsh-foxfetch install      # registers this plugin in the DSH profile
 ```
 
-Then, inside your DSH profile:
+`npx dsh-foxfetch install` finds `~/.dsh/profiles/desktop` (honours `DSH_HOME`), runs
+`pnpm add dsh-foxfetch` (falls back to the pnpm bundled with DSH, then `npm install`), and writes
+both `dependencies.dsh-foxfetch` and the `dsh.profile.bundles` entry. Options:
 
-```powershell
-cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add dsh-foxfetch
-```
+| Flag | Effect |
+|---|---|
+| `--dry-run` | print the change, write nothing |
+| `--skip-pnpm` | only patch `package.json` |
 
-Add the bundle to `~/.dsh/profiles/desktop/package.json` and restart DSH:
+Then **restart DSH**. The CLI never starts it: a running harness keeps the old profile in memory.
 
-```json
-{
-  "dsh": {
-    "profile": {
-      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-foxfetch"]
-    }
-  }
-}
-```
-
-`pnpm` not on PATH? DSH ships its own:
-
-```powershell
-$dsh  = "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies"
-$node = Join-Path $dsh "node\bin\node.exe"
-$pnpm = Join-Path $dsh "pnpm\bin\pnpm.cjs"
-& $node $pnpm add dsh-foxfetch
-```
-
-Restart DSH and the tools appear: `foxfetch_probe`, `foxfetch_run`, `foxfetch_net`,
-`foxfetch_handoff`, `foxfetch_close`, `foxfetch_cleanup`, `foxfetch_status`.
+The tool list should show `foxfetch_probe`, `foxfetch_run`, `foxfetch_net`, `foxfetch_handoff`,
+`foxfetch_close`, `foxfetch_cleanup`, `foxfetch_status` — and no `mcp__foxfetch__*` duplicates.
 
 Verify from the host, not a shell:
 
@@ -52,6 +38,22 @@ foxfetch_run(js="navigator.userAgent", url="https://example.com")
 ```
 
 `Python-urllib` or `HeadlessChrome` there means the call never reached the engine.
+
+### By hand
+
+```powershell
+cd "$env:USERPROFILE\.dsh\profiles\desktop"
+pnpm add dsh-foxfetch
+```
+
+Then add `"dsh-foxfetch"` to `dsh.profile.bundles` in that folder's `package.json`.
+
+**Working on the plugin itself?** Link a checkout instead:
+
+```powershell
+git clone https://github.com/zhuchongba-01/foxfetch "$env:USERPROFILE\.dsh\plugins\dsh-foxfetch"
+# in the profile's package.json: "dsh-foxfetch": "link:C:/Users/<you>/.dsh/plugins/dsh-foxfetch"
+```
 
 ## Do not install twice
 
