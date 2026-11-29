@@ -92,7 +92,7 @@ def patch_manifest(manifest: dict[str, Any], *, install: bool) -> dict[str, Any]
     if PACKAGE not in dependencies:
         # A version range, not a link: pnpm resolves it from the registry, so updates are a
         # single `pnpm update`. Local development uses `link:` and is documented separately.
-        dependencies[PACKAGE] = "^0.1.1" if install else dependencies.get(PACKAGE, "^0.1.1")
+        dependencies[PACKAGE] = "^0.2.1" if install else dependencies.get(PACKAGE, "^0.2.1")
     dsh_section = manifest.setdefault("dsh", {})
     profile = dsh_section.setdefault("profile", {})
     bundles = profile.setdefault("bundles", [])

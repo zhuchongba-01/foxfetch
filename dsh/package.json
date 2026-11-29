@@ -1,6 +1,6 @@
 {
   "name": "dsh-foxfetch",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "DSH plugin for foxfetch: read a page through a real Firefox engine (pass bot checks, run the page's own JavaScript), then hand the identity to Chromium for a screenshot. Forwards to the Python service over MCP.",
   "license": "MIT",
   "type": "module",

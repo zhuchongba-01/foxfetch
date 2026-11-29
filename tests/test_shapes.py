@@ -93,7 +93,7 @@ def test_dsh_patch_adds_dependency_and_bundle_without_touching_the_rest() -> Non
     assert plan(manifest) == (True, True)
     patched = patch_manifest(manifest, install=True)
     assert patched["dependencies"]["dsh-breach"] == "link:C:/x"
-    assert patched["dependencies"]["dsh-foxfetch"] == "^0.1.1"
+    assert patched["dependencies"]["dsh-foxfetch"] == "^0.2.1"
     assert patched["dsh"]["profile"]["bundles"][-1] == "dsh-foxfetch"
     assert patched["name"] == "dsh-profile-desktop"
 

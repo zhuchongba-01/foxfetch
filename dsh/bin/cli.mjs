@@ -90,7 +90,7 @@ function readManifest(file) {
 
 function patchManifest(manifest) {
   manifest.dependencies = manifest.dependencies ?? {};
-  if (!manifest.dependencies[PACKAGE]) manifest.dependencies[PACKAGE] = "^0.1.1";
+  if (!manifest.dependencies[PACKAGE]) manifest.dependencies[PACKAGE] = "^0.2.1";
   manifest.dsh = manifest.dsh ?? {};
   manifest.dsh.profile = manifest.dsh.profile ?? {};
   manifest.dsh.profile.bundles = manifest.dsh.profile.bundles ?? [];
