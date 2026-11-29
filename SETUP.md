@@ -96,25 +96,45 @@ PY
 ## 3. Host: DSH (native plugin)
 
 The plugin is a thin forwarder: it starts `python -m foxfetch serve` once and reshapes results
-for the DSH UI. No logic lives in JavaScript.
+for the DSH UI. No logic lives in JavaScript — upgrading `foxfetch` on PyPI upgrades what the
+plugin can do. It is published as `dsh-foxfetch` on npm.
 
 ```powershell
 $profile = "$env:USERPROFILE\.dsh\profiles\desktop"
-# 1. clone next to the other dev plugins
-git clone <repo-url> "$env:USERPROFILE\.dsh\plugins\dsh-foxfetch"
-# 2. register it in the profile
+
+# 1. install the plugin from npm (no clone, versioned, updatable)
+Push-Location $profile
+pnpm add dsh-foxfetch
+Pop-Location
+
+# 2. register the bundle (keep the existing entries)
 $pkg = Get-Content "$profile\package.json" -Raw | ConvertFrom-Json
-$pkg.dependencies | Add-Member -Force -NotePropertyName "dsh-foxfetch" `
-  -NotePropertyValue "link:C:/Users/$env:USERNAME/.dsh/plugins/dsh-foxfetch"
-$pkg.dsh.profile.bundles += "dsh-foxfetch"
+if ($pkg.dsh.profile.bundles -notcontains "dsh-foxfetch") {
+  $pkg.dsh.profile.bundles += "dsh-foxfetch"
+}
 $pkg | ConvertTo-Json -Depth 20 | Set-Content "$profile\package.json"
-# 3. install and restart the harness
-Push-Location $profile; pnpm install; Pop-Location
+```
+
+`pnpm` ships inside DSH; if it is not on PATH use the bundled one:
+
+```powershell
+$dsh = "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies"
+$node = Join-Path $dsh "node\bin\node.exe"
+$pnpm = Join-Path $dsh "pnpm\bin\pnpm.cjs"
+& $node $pnpm add dsh-foxfetch
+```
+
+**Working on the plugin itself?** Link a clone instead of the published version:
+
+```powershell
+git clone https://github.com/zhuchongba-01/foxfetch "$env:USERPROFILE\.dsh\plugins\dsh-foxfetch"
+# in the profile's package.json dependencies:
+#   "dsh-foxfetch": "link:C:/Users/<you>/.dsh/plugins/dsh-foxfetch"
 ```
 
 **Acceptance:** after restarting DSH, the tool list shows `foxfetch_probe`, `foxfetch_run`,
-`foxfetch_net`, `foxfetch_handoff`, `foxfetch_cleanup`, `foxfetch_status` — and **no**
-`mcp__foxfetch__*` entries.
+`foxfetch_net`, `foxfetch_handoff`, `foxfetch_close`, `foxfetch_cleanup`, `foxfetch_status` —
+and **no** `mcp__foxfetch__*` entries.
 
 ## 4. Host: MCP clients
 
