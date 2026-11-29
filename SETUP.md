@@ -4,8 +4,8 @@ This file is written for an **agent executing an installation on a new machine**
 the steps in order; each one has an acceptance check. If a check fails, take its failure branch
 instead of moving on.
 
-For a human reading this, use [INSTALL.md](INSTALL.md): same steps, written as click-and-paste
-per host.
+For a human reading this, use [README.md](README.md) (English) or [README.zh.md](README.zh.md)
+(简体中文): same steps, written as copy-paste per host.
 
 After this document, the machine must be able to: run a site's own JavaScript in a real Firefox
 engine, and hand that identity to Chromium for a screenshot.

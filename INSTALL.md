@@ -1,5 +1,9 @@
 # Install
 
+> The same content lives in [README.md](README.md) (English) and [README.zh.md](README.zh.md)
+> (简体中文), which is what most people want. This file is the longer reference: it keeps the
+> doctor output, the interpreter-path note and the troubleshooting table in one place.
+
 Two pieces, always two:
 
 | Piece | What it is | Where it comes from |

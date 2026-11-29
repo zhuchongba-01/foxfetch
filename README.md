@@ -1,114 +1,93 @@
 # foxfetch
 
-**Read a page the way a browser does — only when plain HTTP is not enough.**
+**Read pages that block plain HTTP — by running them in a real Firefox engine.**
+
+[English](README.md) · [简体中文](README.zh.md)
 
 [![PyPI](https://img.shields.io/pypi/v/foxfetch?logo=pypi&label=PyPI)](https://pypi.org/project/foxfetch/)
 [![Python](https://img.shields.io/pypi/pyversions/foxfetch?logo=python&logoColor=white)](https://pypi.org/project/foxfetch/)
 [![npm plugin](https://img.shields.io/npm/v/dsh-foxfetch?logo=npm&label=dsh-foxfetch)](https://www.npmjs.com/package/dsh-foxfetch)
 [![License](https://img.shields.io/pypi/l/foxfetch)](LICENSE)
-[![MCP](https://img.shields.io/badge/protocol-MCP-6f42c1)](https://modelcontextprotocol.io)
-[![install](https://img.shields.io/badge/install-INSTALL.md-blueviolet)](INSTALL.md)
 
-foxfetch drives a real Firefox engine (SpiderMonkey + Necko, no window, no renderer) to run a
-site's own JavaScript: pass a bot check, read a DOM that only exists after the scripts run, find
-the signature and the real API host. When a screenshot or a click is needed, it hands the
-identity it earned to Chromium.
-
-It speaks the Model Context Protocol, so one service serves every agent host — Pi, Claude Code,
-Codex, DeepSeek Harness.
-
-```bash
-pip install foxfetch
-python -m foxfetch doctor
-```
+`curl` gets a 403. Headless Chrome gets fingerprinted. foxfetch uses a real Firefox engine
+(SpiderMonkey + Necko, no window, no renderer) to run the site's own JavaScript, pass the bot
+check, and read what only a browser can see. When a screenshot is needed, it hands the identity
+it earned to Chromium.
 
 ---
 
-## The rule that saves the most time
+## Install in 30 seconds
 
-| Situation | Use |
-|---|---|
-| Static HTML, JSON endpoints, RSS | **plain HTTP** — do not call foxfetch |
-| Content appears after JS runs | `run` |
-| 403 / Cloudflare / DataDome / Kasada | `probe`, then `run` |
-| Someone needs to *see* the page | `handoff` → the generated Playwright script |
-
-`probe` answers the first two questions with evidence, so the choice is not a guess:
-
-```
-probe("https://shop.example/item")
-→ verdict: blocked
-  evidence: HTTP 403, DataDome (matched 'datadome'), 512 bytes, 0 visible text
-  suggestion: use run — the engine's TLS and JS profile match a real Firefox
-```
-
-Most pages do not need the engine. Reaching for it anyway costs ~90 MB of RAM and ~3 s per open,
-and buys nothing on a document `curl` could have fetched.
-
-## Tools
-
-| Tool | What it does |
-|---|---|
-| `probe` | Classify a URL: `plain_http` / `needs_engine` / `blocked`, with the evidence |
-| `run` | Evaluate JavaScript in the engine; returns the value, console and request log |
-| `net` | Read the request log and console of a live context |
-| `handoff` | Export cookies (including HttpOnly), localStorage, UA; write a Playwright script |
-| `close` | Close one context (by id or origin) or all of them |
-| `cleanup` | Delete every artifact except the ones in `keep`, close contexts, sweep temp scratch dirs |
-| `status` | Live contexts, artifact usage, environment check |
-
-## Contexts
-
-One engine world per origin, kept alive between calls so a multi-step flow is several small
-calls instead of one giant script:
-
-```python
-run("window.step = 1", url="https://x.test")      # opens the page
-run("window.step + 1")                            # → 2, same document
-run("fetch('/api/me').then(r => r.text())",
-    advance_ms=800, read="window.__last")         # carries the cookies earned above
-```
-
-A context dies on `close`, after `FOXFETCH_IDLE_SECONDS` (default 60) of silence, or when the
-pool exceeds `FOXFETCH_MAX_CONTEXTS` (default 2) — the least recently used goes first.
-
-## Install
-
-Two pieces, always two: the **service** (all the logic, from PyPI) and a **host entry** (how
-your agent finds it). The service is the same everywhere; only the wiring differs.
+**1. Install the service** (once per machine):
 
 ```bash
-pip install foxfetch          # or: python -m pip install --upgrade foxfetch
-python -m foxfetch doctor     # exits non-zero and prints fixes when something is missing
+pip install foxfetch
 ```
 
-`doctor` reports Python, `ruyijs`, `mcp`, Chromium and the artifact directory:
+**2. Check it** — should print `"ok": true`:
 
-```
-{ "ok": true,
-  "python":   { "version": "3.14.6",  "ok": true },
-  "ruyijs":   { "version": "0.4.5",   "ok": true },
-  "mcp":      { "version": "1.30.0",  "ok": true },
-  "chromium": { "found": true, "path": "…/chrome-headless-shell.exe" },
-  "fixes":    [] }
+```bash
+python -m foxfetch doctor
 ```
 
-Chromium is optional: without it `handoff` still exports the identity, it just cannot write the
-screenshot script.
+**3. Connect your agent** — pick one line, copy it:
 
-Then pick your host — **one entry per host, never two**, or the model sees the same seven tools
-twice:
-
-| Host | Where the entry goes |
+| Your agent | Run this |
 |---|---|
-| **Pi** | `~/.pi/agent/mcp.json` → `mcpServers.foxfetch` |
+| **Pi** | `pi mcp add foxfetch -- python -m foxfetch serve` |
 | **Claude Code** | `claude mcp add foxfetch -- python -m foxfetch serve` |
-| **Codex** | `~/.codex/config.toml` → `[mcp_servers.foxfetch]` |
-| **DeepSeek Harness** | `pnpm add dsh-foxfetch` in the profile, then add it to `dsh.profile.bundles` |
-| anything else | a stdio server: `python` + `["-m", "foxfetch", "serve"]` |
+| **Codex** | see [`[mcp_servers.foxfetch]` below](#codex) |
+| **DeepSeek Harness** | see [DSH below](#deepseek-harness) |
+| **Other MCP client** | `command: python`, `args: ["-m", "foxfetch", "serve"]` |
+
+**4. Prove it works** — ask your agent:
+
+```
+foxfetch_run(js="navigator.userAgent", url="https://example.com")
+```
+
+You must see `Firefox/160.0` in the answer. If you see `Python-urllib` or `HeadlessChrome`, the
+agent is not talking to the engine — nothing else will work until you fix it.
+
+> **One entry per host.** Never add both an MCP entry and the DSH plugin to the same agent:
+> you would get the same seven tools twice (`foxfetch_run` and `mcp__foxfetch__run`).
+
+---
+
+## Detailed install
+
+### Requirements
+
+- **Python 3.10+** — that is all. Chromium is optional (screenshots only).
+- The `ruyijs` engine (44 MB wheel) comes in automatically as a dependency.
+
+If `doctor` reports a problem, run the command it prints. The three that happen:
+
+| `doctor` says | Fix |
+|---|---|
+| `ruyijs` missing or `< 0.4.5` | `pip install -U "ruyijs>=0.4.5"` |
+| `mcp` is 2.x | `pip install "mcp>=1.30,<2"` — 2.x renamed `FastMCP`; this server cannot import it |
+| `chromium: found: false` | optional: `npx playwright install chromium` |
+
+**Which Python?** The agent must start the same interpreter that `pip install` used:
+
+```powershell
+(Get-Command python).Source        # Windows
+which python3                      # macOS / Linux
+```
+
+```bash
+# If it is not plain `python`, put the absolute path in the config:
+#   "command": "C:/Users/you/AppData/Local/Programs/Python/Python314/python.exe"
+```
+
+### Pi
+
+`pi mcp add foxfetch -- python -m foxfetch serve`
+
+Or write `~/.pi/agent/mcp.json` yourself:
 
 ```json
-// Pi / Claude Code / Codex — the same shape everywhere
 {
   "mcpServers": {
     "foxfetch": {
@@ -120,71 +99,218 @@ twice:
 }
 ```
 
-**Every step, per host, with the exact commands and a verification call: [INSTALL.md](INSTALL.md).**
-[SETUP.md](SETUP.md) is the version written for an agent doing the install on a fresh machine
-(it detects which hosts exist instead of asking).
+Verify: `pi mcp list` → `foxfetch: connected, 7 tools`.
+Inside a running Pi session, `/reload` picks it up.
 
-The DSH plugin holds no logic; upgrading `foxfetch` on PyPI upgrades what the plugin can do.
+### Claude Code
 
-## Verify it works
+`claude mcp add foxfetch -- python -m foxfetch serve`
 
-Ask the host, not a shell:
+Verify: `claude mcp list`.
+
+### Codex
+
+Append to `~/.codex/config.toml`, then restart Codex:
+
+```toml
+[mcp_servers.foxfetch]
+command = "python"
+args = ["-m", "foxfetch", "serve"]
+```
+
+### DeepSeek Harness
+
+DSH has a native plugin API, so it gets a real plugin instead of an MCP entry. The plugin holds
+no logic — it starts the same Python service and reshapes results for the DSH UI.
+
+```powershell
+# 1. service (same as everyone else)
+pip install foxfetch
+
+# 2. plugin, into the DSH profile
+cd "$env:USERPROFILE\.dsh\profiles\desktop"
+pnpm add dsh-foxfetch
+
+# 3. register it (keep the entries already in the file)
+$pkg = Get-Content package.json -Raw | ConvertFrom-Json
+if ($pkg.dsh.profile.bundles -notcontains "dsh-foxfetch") {
+  $pkg.dsh.profile.bundles += "dsh-foxfetch"
+}
+$pkg | ConvertTo-Json -Depth 20 | Set-Content package.json
+
+# 4. restart DSH
+```
+
+The result should look like this:
+
+```json
+{
+  "name": "dsh-profile-desktop",
+  "private": true,
+  "dependencies": {
+    "dsh-foxfetch": "^0.1.1"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "dsh-foxfetch"
+      ]
+    }
+  }
+}
+```
+
+`pnpm` not on PATH? DSH ships its own:
+
+```powershell
+$dsh  = "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies"
+$node = Join-Path $dsh "node\bin\node.exe"
+$pnpm = Join-Path $dsh "pnpm\bin\pnpm.cjs"
+& $node $pnpm add dsh-foxfetch
+```
+
+After restarting DSH the tool list shows `foxfetch_probe`, `foxfetch_run`, `foxfetch_net`,
+`foxfetch_handoff`, `foxfetch_close`, `foxfetch_cleanup`, `foxfetch_status` — and no
+`mcp__foxfetch__*` entries.
+
+### Any other MCP client
+
+Most clients take the same stdio block:
+
+```json
+{
+  "mcpServers": {
+    "foxfetch": {
+      "command": "python",
+      "args": ["-m", "foxfetch", "serve"]
+    }
+  }
+}
+```
+
+---
+
+## What you get
+
+Seven tools:
+
+| Tool | What it does |
+|---|---|
+| `probe` | Classify a URL — `plain_http` / `needs_engine` / `blocked` — with the evidence |
+| `run` | Evaluate JavaScript in the engine; returns the value, console and request log |
+| `net` | Read the request log and console of a live context |
+| `handoff` | Export cookies (incl. HttpOnly), localStorage, UA; write a Playwright script |
+| `close` | Close one context (by id or origin) or all of them |
+| `cleanup` | Delete artifacts, close contexts, sweep temp scratch dirs |
+| `status` | Live contexts, artifact usage, environment check |
+
+### Use the cheapest layer
+
+| Situation | Use |
+|---|---|
+| Static HTML, JSON endpoints, RSS | plain HTTP — **do not call foxfetch** |
+| Content appears only after JS runs | `run` |
+| 403 / Cloudflare / DataDome / Kasada | `probe`, then `run` |
+| Someone needs to *see* the page | `handoff` → the generated Playwright script |
 
 ```
-foxfetch_run(js="navigator.userAgent", url="https://example.com")
-→ Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0
+probe("https://shop.example/item")
+→ verdict: blocked
+  evidence: HTTP 403, DataDome (matched 'datadome'), 512 bytes, 0 visible text
+  suggestion: use run — the engine's TLS and JS profile match a real Firefox
 ```
 
-`Python-urllib` or `HeadlessChrome` in that string means the call never reached the engine.
+The engine costs ~90 MB of RAM and ~3 s per open. On a page `curl` could have fetched, that buys
+nothing — hence `probe`.
+
+### Contexts
+
+One engine world per origin, kept alive between calls, so a multi-step flow is several small
+calls instead of one giant script:
+
+```python
+run("window.step = 1", url="https://x.test")   # opens the page
+run("window.step + 1")                         # → 2, same document
+run("fetch('/api/me').then(r => r.text())",
+    advance_ms=800, read="window.__last")      # carries the cookies earned above
+```
+
+A context dies on `close`, after `FOXFETCH_IDLE_SECONDS` (default 60) of silence, or when the pool
+exceeds `FOXFETCH_MAX_CONTEXTS` (default 2) — least recently used first.
+
+---
 
 ## Configuration
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `FOXFETCH_HOME` | `%LOCALAPPDATA%\foxfetch` | Artifact root (credentials pass through it) |
-| `FOXFETCH_MAX_CONTEXTS` | 2 | Live engine contexts before LRU eviction |
+| `FOXFETCH_MAX_CONTEXTS` | 2 | Live contexts before LRU eviction |
 | `FOXFETCH_IDLE_SECONDS` | 60 | Silence before a context is killed |
 | `FOXFETCH_TIMEOUT_MS` | 30000 | Default navigation budget |
 | `FOXFETCH_MAX_BYTES` | 65536 | Output cap before spilling to a file |
-| `FOXFETCH_ARTIFACT_TTL` | 86400 | Seconds before an artifact is deleted automatically |
+| `FOXFETCH_ARTIFACT_TTL` | 86400 | Seconds before an artifact is deleted |
 | `FOXFETCH_ARTIFACT_MAX` | 67108864 | Artifact directory byte budget |
-| `FOXFETCH_REMIND_AFTER` | 600 | Seconds before tool results start mentioning pending artifacts (0 disables) |
-| `FOXFETCH_PY` | — | Interpreter the DSH plugin should start |
+| `FOXFETCH_REMIND_AFTER` | 600 | Seconds before responses start reminding about pending artifacts (0 disables) |
+| `FOXFETCH_PY` | — | Interpreter the DSH plugin starts |
 
 ## Safety
 
 `handoff` writes **live credentials** — cookies including the HttpOnly ones page script cannot
 read. They land under `FOXFETCH_HOME`, owner-only, and expire after `FOXFETCH_ARTIFACT_TTL`.
-Call `cleanup` when the task is delivered, and pass `keep=[...]` for the screenshot or token the
-user still needs to look at.
 
-You do not have to remember on your own: **every tool response carries the artifact state**, and
-once a file is older than `FOXFETCH_REMIND_AFTER` (default 600 s) the response grows a `reminder`
-saying how many files are still on disk and that they may hold credentials. The field vanishes
-the moment `cleanup` runs, so a stale reminder is a visible bug, not a silent one.
+Every tool response reports what is still on disk, and once a file is older than
+`FOXFETCH_REMIND_AFTER` the response grows a `reminder` telling the agent to call `cleanup` and to
+pass `keep=[...]` for anything the user still needs to look at. The field disappears the moment
+cleanup runs, so a stale reminder is a visible bug rather than a silent one.
 
 ## What it is not
 
-- Not a screenshot tool, not a clicker, not a layout engine — Chromium does that, once it has
-  the identity `handoff` exported.
-- Not a session store. Every context is fresh; nothing survives `close`, and `handoff` output is
-  meant to be deleted.
-- Not a fingerprint randomiser. Guessing a profile that matches nobody is worse than sending a
+- Not a screenshot tool, not a clicker, not a layout engine — Chromium does that, once it has the
+  identity `handoff` exported.
+- Not a session store: every context is fresh, nothing survives `close`.
+- Not a fingerprint randomiser: guessing a profile that matches nobody is worse than sending a
   real Firefox.
 
 ## Development
 
 ```bash
 pip install -e '.[dev]'
-pytest -q          # 45 tests, no network
-mypy src           # strict
-python tools/push_via_api.py --repo <owner>/<name> --dry-run   # push when github.com:443 is reset
+pytest -q      # 45 tests, no network
+mypy src       # strict
 ```
 
-The tests encode the bugs this rewrite exists to prevent: a clip that split UTF-8 sequences, a
-URL compare that ignored the trailing slash, `sameSite: "Default"` rejected by Playwright, a
-`cleanup` that only deleted expired files, and a runaway browser left behind when the screenshot
-threw.
+```bash
+# when github.com:443 is reset but api.github.com answers, push through the API
+python tools/push_via_api.py --repo <owner>/<name> --dry-run
+```
+
+The tests encode the bugs this rewrite exists to prevent: a clip that split UTF-8 sequences, a URL
+compare that ignored the trailing slash, `sameSite: "Default"` rejected by Playwright, a `cleanup`
+that only deleted expired files, and a runaway browser left behind when the screenshot threw.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `cannot start the Python service` (DSH) | the plugin found a different interpreter | set `FOXFETCH_PY` to the absolute path |
+| `ModuleNotFoundError: mcp.server.fastmcp` | `mcp` 2.x installed | `pip install "mcp>=1.30,<2"` |
+| `no live context for that origin` | context idled out (60 s) or was evicted | pass `url` again, or keep `context_id` |
+| `navigation produced an empty document` | slow page, or one that needs a real renderer | raise `timeout_ms`, or use `handoff` + Chromium |
+| tools appear twice | two entries in one host | remove one |
+| `pip install` stops mid-download | flaky network to `files.pythonhosted.org` | retry, or `pip install --proxy http://127.0.0.1:7897 foxfetch` |
+
+## Uninstall
+
+```bash
+pip uninstall foxfetch
+```
+
+Artifacts: `%LOCALAPPDATA%\foxfetch` (Windows) or `~/.local/share/foxfetch`. Then delete the host
+entry — the `mcpServers` block, the `[mcp_servers.foxfetch]` table, or the `dsh-foxfetch`
+dependency plus its bundle line.
 
 ## Licence
 
